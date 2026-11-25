@@ -1,0 +1,32 @@
+{
+    "name": "healthbridge/healthbridge",
+    "require-dev": {
+        "nextcloud/ocp": "^33",
+        "phpunit/phpunit": "^10",
+        "phpstan/phpstan": "*",
+        "doctrine/dbal": "*"
+    },
+    "description": "Health Bridge for Nextcloud",
+    "license": "AGPL-3.0-or-later",
+    "type": "project",
+    "require": {
+        "php": ">=8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "OCA\\HealthBridge\\": "lib/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "OCA\\HealthBridge\\Tests\\": "tests/",
+            "OCP\\": "vendor/nextcloud/ocp/OCP/",
+            "NCU\\": "vendor/nextcloud/ocp/NCU/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit -c tests/phpunit.xml",
+        "lint": "find lib tests templates appinfo -name \"*.php\" -print0 | xargs -0 -n1 php -l",
+        "analyse": "phpstan analyse -c phpstan.neon"
+    }
+}

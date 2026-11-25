@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+	'routes' => [
+		// OAuth2 dance with a provider.
+		['name' => 'oauth#connect', 'url' => '/oauth/{provider}/connect', 'verb' => 'GET'],
+		['name' => 'oauth#callback', 'url' => '/oauth/{provider}/callback', 'verb' => 'GET'],
+
+		// Actions of the personal settings page (session + CSRF token).
+		['name' => 'connection#sync', 'url' => '/connections/{provider}/sync', 'verb' => 'POST'],
+		['name' => 'connection#disconnect', 'url' => '/connections/{provider}', 'verb' => 'DELETE'],
+		['name' => 'connection#purge', 'url' => '/data', 'verb' => 'DELETE'],
+		['name' => 'export#download', 'url' => '/export.{format}', 'verb' => 'GET'],
+
+		// Administrator only.
+		['name' => 'admin#save', 'url' => '/admin/providers/{provider}', 'verb' => 'PUT'],
+	],
+	'ocs' => [
+		// Read-only API for third-party tools.
+		['name' => 'measure_api#index', 'url' => '/api/v1/measures', 'verb' => 'GET'],
+		['name' => 'measure_api#types', 'url' => '/api/v1/types', 'verb' => 'GET'],
+	],
+];

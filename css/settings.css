@@ -1,0 +1,35 @@
+.healthbridge h3 {
+	margin-top: 24px;
+}
+
+.healthbridge-provider {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+	padding: 8px 0;
+}
+
+.healthbridge-state {
+	color: var(--color-text-maxcontrast);
+}
+
+.healthbridge-message {
+	padding: 8px 12px;
+	border-radius: var(--border-radius);
+	background-color: var(--color-background-dark);
+}
+
+.healthbridge-counts td {
+	padding: 2px 16px 2px 0;
+}
+
+.healthbridge code {
+	user-select: all;
+	word-break: break-all;
+}
+
+.healthbridge-provider-form input {
+	width: 420px;
+	max-width: 100%;
+}

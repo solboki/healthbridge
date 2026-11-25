@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	  xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>healthbridge</id>
+	<name>Health Bridge</name>
+	<summary>Bring your health data home</summary>
+	<description><![CDATA[Health Bridge copies the measurements of your connected health devices (Withings first, more to come) into your own Nextcloud.
+
+- Your server talks directly to the manufacturer. No third-party relay.
+- Access tokens are stored encrypted.
+- Your data is yours: read-only API, CSV and JSON export, one-click deletion.]]></description>
+	<version>0.1.0</version>
+	<licence>agpl</licence>
+	<author>Boris Solodki</author>
+	<namespace>HealthBridge</namespace>
+	<category>integration</category>
+	<category>tools</category>
+	<bugs>https://github.com/CHANGE-ME/healthbridge/issues</bugs>
+	<dependencies>
+		<php min-version="8.2"/>
+		<nextcloud min-version="33" max-version="35"/>
+	</dependencies>
+	<background-jobs>
+		<job>OCA\HealthBridge\BackgroundJob\SyncJob</job>
+	</background-jobs>
+	<settings>
+		<admin>OCA\HealthBridge\Settings\Admin</admin>
+		<admin-section>OCA\HealthBridge\Settings\Section</admin-section>
+		<personal>OCA\HealthBridge\Settings\Personal</personal>
+		<personal-section>OCA\HealthBridge\Settings\Section</personal-section>
+	</settings>
+</info>

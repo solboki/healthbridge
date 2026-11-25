@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\HealthBridge\AppInfo;
+
+use OCA\HealthBridge\Listener\UserDeletedListener;
+use OCP\AppFramework\App;
+use OCP\AppFramework\Bootstrap\IBootContext;
+use OCP\AppFramework\Bootstrap\IBootstrap;
+use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\User\Events\UserDeletedEvent;
+
+class Application extends App implements IBootstrap {
+	public const APP_ID = 'healthbridge';
+
+	public function __construct(array $urlParams = []) {
+		parent::__construct(self::APP_ID, $urlParams);
+	}
+
+	public function register(IRegistrationContext $context): void {
+		// Deleting a Nextcloud account must delete its health data.
+		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
+	}
+
+	public function boot(IBootContext $context): void {
+	}
+}
