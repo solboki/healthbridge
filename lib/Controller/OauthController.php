@@ -21,7 +21,7 @@ use OCP\Security\ISecureRandom;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
 
-class OAuthController extends Controller {
+class OauthController extends Controller {
 	private const SESSION_KEY = 'healthbridge.oauth';
 
 	/** A grant must be completed within ten minutes. */
