@@ -19,6 +19,22 @@ class MeasureTypeTest extends TestCase {
 		self::assertSame('some_new_type', MeasureType::label('some_new_type'));
 	}
 
+	public function testEveryTypeTheGarminGatewaySendsIsKnown(): void {
+		$file = __DIR__ . '/../../garmin-gateway/healthbridge_garmin/mapping.py';
+		if (!is_file($file)) {
+			self::markTestSkipped('The gateway is not part of this copy.');
+		}
+		$source = (string)file_get_contents($file);
+		// Tables: "garminField": ("type", factor). Single points: "type": "type".
+		preg_match_all('/\("([a-z0-9_]+)", [0-9.]+\)|"type": "([a-z0-9_]+)"|, "([a-z0-9_]+)"\)[,)]/', $source, $matches);
+		$types = array_unique(array_filter(array_merge($matches[1], $matches[2], $matches[3])));
+		self::assertGreaterThan(60, count($types));
+		foreach ($types as $type) {
+			// A type the application does not know would be dropped without a word.
+			self::assertTrue(MeasureType::isKnown($type), $type);
+		}
+	}
+
 	public function testDisplayUnit(): void {
 		self::assertSame('mmHg', MeasureType::displayUnit(MeasureType::BP_SYSTOLIC, 'mm[Hg]'));
 		self::assertSame('°C', MeasureType::displayUnit(MeasureType::TEMPERATURE, 'Cel'));

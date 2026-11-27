@@ -60,6 +60,46 @@ final class MeasureType {
 	public const HEART_RATE_SLEEP_MAX = 'heart_rate_sleep_max';
 	public const RESPIRATORY_RATE_SLEEP_AVG = 'respiratory_rate_sleep_avg';
 
+	// Stress, energy reserve, fitness and workouts. Scores are those of the
+	// provider (0 to 100 for stress and for the energy reserve). A workout is
+	// one value per session, stamped at its start.
+	public const HEART_RATE_VARIABILITY_SLEEP = 'heart_rate_variability_sleep';
+	public const SPO2_DAY_AVG = 'spo2_day_avg';
+	public const SPO2_DAY_MIN = 'spo2_day_min';
+	public const RESPIRATORY_RATE_DAY_AVG = 'respiratory_rate_day_avg';
+	public const FLOORS_DESCENDED = 'floors_descended';
+	public const RESTING_CALORIES = 'resting_calories';
+	public const SEDENTARY_DURATION = 'sedentary_duration';
+	public const ACTIVE_DURATION = 'active_duration';
+	public const HIGHLY_ACTIVE_DURATION = 'highly_active_duration';
+	public const WATER_INTAKE = 'water_intake';
+	public const STRESS_AVG = 'stress_avg';
+	public const STRESS_MAX = 'stress_max';
+	public const STRESS_REST_DURATION = 'stress_rest_duration';
+	public const STRESS_LOW_DURATION = 'stress_low_duration';
+	public const STRESS_MEDIUM_DURATION = 'stress_medium_duration';
+	public const STRESS_HIGH_DURATION = 'stress_high_duration';
+	public const BODY_BATTERY_HIGH = 'body_battery_high';
+	public const BODY_BATTERY_LOW = 'body_battery_low';
+	public const BODY_BATTERY_CHARGED = 'body_battery_charged';
+	public const BODY_BATTERY_DRAINED = 'body_battery_drained';
+	public const BODY_BATTERY_SLEEP_GAIN = 'body_battery_sleep_gain';
+	public const STRESS_SLEEP_AVG = 'stress_sleep_avg';
+	public const SPO2_SLEEP_AVG = 'spo2_sleep_avg';
+	public const SPO2_SLEEP_MIN = 'spo2_sleep_min';
+	public const RESPIRATORY_RATE_SLEEP_MIN = 'respiratory_rate_sleep_min';
+	public const RESPIRATORY_RATE_SLEEP_MAX = 'respiratory_rate_sleep_max';
+	public const NAP_DURATION = 'nap_duration';
+	public const FITNESS_AGE = 'fitness_age';
+	public const TRAINING_READINESS = 'training_readiness';
+	public const WORKOUT_DURATION = 'workout_duration';
+	public const WORKOUT_DISTANCE = 'workout_distance';
+	public const WORKOUT_CALORIES = 'workout_calories';
+	public const WORKOUT_ELEVATION_GAIN = 'workout_elevation_gain';
+	public const WORKOUT_HEART_RATE_AVG = 'workout_heart_rate_avg';
+	public const WORKOUT_HEART_RATE_MAX = 'workout_heart_rate_max';
+	public const WORKOUT_TRAINING_LOAD = 'workout_training_load';
+
 	/** @var array<string, string> type => UCUM unit */
 	public const UNITS = [
 		self::WEIGHT => 'kg',
@@ -106,6 +146,42 @@ final class MeasureType {
 		self::HEART_RATE_SLEEP_MIN => '/min',
 		self::HEART_RATE_SLEEP_MAX => '/min',
 		self::RESPIRATORY_RATE_SLEEP_AVG => '/min',
+		self::HEART_RATE_VARIABILITY_SLEEP => 'ms',
+		self::SPO2_DAY_AVG => '%',
+		self::SPO2_DAY_MIN => '%',
+		self::RESPIRATORY_RATE_DAY_AVG => '/min',
+		self::FLOORS_DESCENDED => '{floors}',
+		self::RESTING_CALORIES => 'kcal',
+		self::SEDENTARY_DURATION => 's',
+		self::ACTIVE_DURATION => 's',
+		self::HIGHLY_ACTIVE_DURATION => 's',
+		self::WATER_INTAKE => 'mL',
+		self::STRESS_AVG => '{score}',
+		self::STRESS_MAX => '{score}',
+		self::STRESS_REST_DURATION => 's',
+		self::STRESS_LOW_DURATION => 's',
+		self::STRESS_MEDIUM_DURATION => 's',
+		self::STRESS_HIGH_DURATION => 's',
+		self::BODY_BATTERY_HIGH => '{score}',
+		self::BODY_BATTERY_LOW => '{score}',
+		self::BODY_BATTERY_CHARGED => '{score}',
+		self::BODY_BATTERY_DRAINED => '{score}',
+		self::BODY_BATTERY_SLEEP_GAIN => '{score}',
+		self::STRESS_SLEEP_AVG => '{score}',
+		self::SPO2_SLEEP_AVG => '%',
+		self::SPO2_SLEEP_MIN => '%',
+		self::RESPIRATORY_RATE_SLEEP_MIN => '/min',
+		self::RESPIRATORY_RATE_SLEEP_MAX => '/min',
+		self::NAP_DURATION => 's',
+		self::FITNESS_AGE => 'a',
+		self::TRAINING_READINESS => '{score}',
+		self::WORKOUT_DURATION => 's',
+		self::WORKOUT_DISTANCE => 'm',
+		self::WORKOUT_CALORIES => 'kcal',
+		self::WORKOUT_ELEVATION_GAIN => 'm',
+		self::WORKOUT_HEART_RATE_AVG => '/min',
+		self::WORKOUT_HEART_RATE_MAX => '/min',
+		self::WORKOUT_TRAINING_LOAD => '{score}',
 	];
 
 	/** @var array<string, string> type => English label, translated in the templates */
@@ -154,6 +230,42 @@ final class MeasureType {
 		self::HEART_RATE_SLEEP_MIN => 'Lowest heart rate (sleep)',
 		self::HEART_RATE_SLEEP_MAX => 'Highest heart rate (sleep)',
 		self::RESPIRATORY_RATE_SLEEP_AVG => 'Respiratory rate (sleep)',
+		self::HEART_RATE_VARIABILITY_SLEEP => 'Heart rate variability (sleep)',
+		self::SPO2_DAY_AVG => 'Average blood oxygen (day)',
+		self::SPO2_DAY_MIN => 'Lowest blood oxygen (day)',
+		self::RESPIRATORY_RATE_DAY_AVG => 'Respiratory rate (day)',
+		self::FLOORS_DESCENDED => 'Floors descended (per day)',
+		self::RESTING_CALORIES => 'Resting calories (per day)',
+		self::SEDENTARY_DURATION => 'Sedentary time (per day)',
+		self::ACTIVE_DURATION => 'Active time (per day)',
+		self::HIGHLY_ACTIVE_DURATION => 'Highly active time (per day)',
+		self::WATER_INTAKE => 'Water intake (per day)',
+		self::STRESS_AVG => 'Average stress (day)',
+		self::STRESS_MAX => 'Highest stress (day)',
+		self::STRESS_REST_DURATION => 'Time at rest (per day)',
+		self::STRESS_LOW_DURATION => 'Time in low stress (per day)',
+		self::STRESS_MEDIUM_DURATION => 'Time in medium stress (per day)',
+		self::STRESS_HIGH_DURATION => 'Time in high stress (per day)',
+		self::BODY_BATTERY_HIGH => 'Highest energy reserve (day)',
+		self::BODY_BATTERY_LOW => 'Lowest energy reserve (day)',
+		self::BODY_BATTERY_CHARGED => 'Energy regained (per day)',
+		self::BODY_BATTERY_DRAINED => 'Energy spent (per day)',
+		self::BODY_BATTERY_SLEEP_GAIN => 'Energy regained during sleep',
+		self::STRESS_SLEEP_AVG => 'Average stress (sleep)',
+		self::SPO2_SLEEP_AVG => 'Average blood oxygen (sleep)',
+		self::SPO2_SLEEP_MIN => 'Lowest blood oxygen (sleep)',
+		self::RESPIRATORY_RATE_SLEEP_MIN => 'Lowest respiratory rate (sleep)',
+		self::RESPIRATORY_RATE_SLEEP_MAX => 'Highest respiratory rate (sleep)',
+		self::NAP_DURATION => 'Naps',
+		self::FITNESS_AGE => 'Fitness age',
+		self::TRAINING_READINESS => 'Training readiness',
+		self::WORKOUT_DURATION => 'Workout time (per day)',
+		self::WORKOUT_DISTANCE => 'Workout distance (per day)',
+		self::WORKOUT_CALORIES => 'Workout calories (per day)',
+		self::WORKOUT_ELEVATION_GAIN => 'Workout elevation gain (per day)',
+		self::WORKOUT_HEART_RATE_AVG => 'Average heart rate (workout)',
+		self::WORKOUT_HEART_RATE_MAX => 'Highest heart rate (workout)',
+		self::WORKOUT_TRAINING_LOAD => 'Training load (per day)',
 	];
 
 	/**
@@ -171,16 +283,25 @@ final class MeasureType {
 			self::BP_SYSTOLIC, self::BP_DIASTOLIC, self::RESTING_HEART_RATE, self::HEART_RATE,
 			self::HEART_RATE_DAY_AVG, self::HEART_RATE_DAY_MIN, self::HEART_RATE_DAY_MAX, self::SPO2,
 			self::PULSE_WAVE_VELOCITY, self::VASCULAR_AGE, self::VO2_MAX,
+			self::HEART_RATE_VARIABILITY_SLEEP, self::SPO2_DAY_AVG, self::SPO2_DAY_MIN, self::RESPIRATORY_RATE_DAY_AVG,
 		],
 		'activity' => [
 			self::STEPS, self::DISTANCE, self::FLOORS_CLIMBED, self::ACTIVE_CALORIES, self::TOTAL_CALORIES,
 			self::ACTIVITY_LIGHT_DURATION, self::ACTIVITY_MODERATE_DURATION, self::ACTIVITY_INTENSE_DURATION,
+			self::FLOORS_DESCENDED, self::RESTING_CALORIES, self::SEDENTARY_DURATION, self::ACTIVE_DURATION, self::HIGHLY_ACTIVE_DURATION, self::WATER_INTAKE,
 		],
 		'sleep' => [
 			self::SLEEP_DURATION, self::SLEEP_SCORE, self::SLEEP_TIME_IN_BED, self::SLEEP_DEEP_DURATION,
 			self::SLEEP_LIGHT_DURATION, self::SLEEP_REM_DURATION, self::SLEEP_AWAKE_DURATION, self::SLEEP_LATENCY,
 			self::SLEEP_WAKEUPS, self::SNORING_DURATION, self::HEART_RATE_SLEEP_AVG, self::HEART_RATE_SLEEP_MIN,
 			self::HEART_RATE_SLEEP_MAX, self::RESPIRATORY_RATE_SLEEP_AVG,
+			self::BODY_BATTERY_SLEEP_GAIN, self::STRESS_SLEEP_AVG, self::SPO2_SLEEP_AVG, self::SPO2_SLEEP_MIN, self::RESPIRATORY_RATE_SLEEP_MIN, self::RESPIRATORY_RATE_SLEEP_MAX, self::NAP_DURATION,
+		],
+		'stress' => [
+			self::STRESS_AVG, self::STRESS_MAX, self::STRESS_REST_DURATION, self::STRESS_LOW_DURATION, self::STRESS_MEDIUM_DURATION, self::STRESS_HIGH_DURATION, self::BODY_BATTERY_HIGH, self::BODY_BATTERY_LOW, self::BODY_BATTERY_CHARGED, self::BODY_BATTERY_DRAINED,
+		],
+		'training' => [
+			self::FITNESS_AGE, self::TRAINING_READINESS, self::WORKOUT_DURATION, self::WORKOUT_DISTANCE, self::WORKOUT_CALORIES, self::WORKOUT_ELEVATION_GAIN, self::WORKOUT_HEART_RATE_AVG, self::WORKOUT_HEART_RATE_MAX, self::WORKOUT_TRAINING_LOAD,
 		],
 	];
 
@@ -190,6 +311,8 @@ final class MeasureType {
 		'heart' => 'Heart',
 		'activity' => 'Activity',
 		'sleep' => 'Sleep',
+		'stress' => 'Stress and energy',
+		'training' => 'Training',
 	];
 
 	/**
@@ -202,6 +325,7 @@ final class MeasureType {
 		self::ACTIVITY_LIGHT_DURATION, self::ACTIVITY_MODERATE_DURATION, self::ACTIVITY_INTENSE_DURATION,
 		self::SLEEP_DURATION, self::SLEEP_TIME_IN_BED, self::SLEEP_DEEP_DURATION, self::SLEEP_LIGHT_DURATION,
 		self::SLEEP_REM_DURATION, self::SLEEP_AWAKE_DURATION, self::SLEEP_WAKEUPS, self::SNORING_DURATION,
+		self::FLOORS_DESCENDED, self::RESTING_CALORIES, self::SEDENTARY_DURATION, self::ACTIVE_DURATION, self::HIGHLY_ACTIVE_DURATION, self::WATER_INTAKE, self::STRESS_REST_DURATION, self::STRESS_LOW_DURATION, self::STRESS_MEDIUM_DURATION, self::STRESS_HIGH_DURATION, self::BODY_BATTERY_CHARGED, self::BODY_BATTERY_DRAINED, self::NAP_DURATION, self::WORKOUT_DURATION, self::WORKOUT_DISTANCE, self::WORKOUT_CALORIES, self::WORKOUT_ELEVATION_GAIN, self::WORKOUT_TRAINING_LOAD,
 	];
 
 	/**
@@ -224,6 +348,9 @@ final class MeasureType {
 	/** @var array<string, string> type => English display unit, when the unit alone is ambiguous */
 	private const DISPLAY_UNITS_BY_TYPE = [
 		self::RESPIRATORY_RATE_SLEEP_AVG => 'breaths/min',
+		self::RESPIRATORY_RATE_SLEEP_MIN => 'breaths/min',
+		self::RESPIRATORY_RATE_SLEEP_MAX => 'breaths/min',
+		self::RESPIRATORY_RATE_DAY_AVG => 'breaths/min',
 	];
 
 	/**

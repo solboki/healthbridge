@@ -16,7 +16,7 @@ Elle est facultative. Sans elle, Health Bridge fonctionne normalement avec les a
 - Elle ne garde rien : ni mot de passe, ni session, ni mesure. Elle n'écrit pas sur le disque.
 - Elle n'accepte que les requêtes qui portent le secret partagé avec Health Bridge.
 - Elle ne doit pas être joignable depuis Internet. Ne publiez jamais son port (pas d'option `-p`).
-- Ses journaux ne contiennent que la méthode, l'adresse et le résultat de chaque requête.
+- Ses journaux contiennent la méthode, l'adresse et le résultat de chaque requête, ainsi que les **noms** des champs fournis par Garmin et des types de mesures lus. Jamais une valeur, jamais un identifiant.
 
 ## Installation avec Docker
 
@@ -25,7 +25,7 @@ Les commandes supposent Nextcloud AIO, dont le réseau Docker s'appelle `nextclo
 1. Construire l'image, depuis ce dossier :
 
    ```
-   sudo docker build -t healthbridge-garmin:0.1.1 .
+   sudo docker build -t healthbridge-garmin:0.2.0 .
    ```
 
 2. Créer le secret partagé, dans un fichier lisible par vous seul :
@@ -40,7 +40,7 @@ Les commandes supposent Nextcloud AIO, dont le réseau Docker s'appelle `nextclo
    sudo docker run -d --name healthbridge-garmin --restart unless-stopped \
      --network nextcloud-aio --env-file ~/healthbridge-garmin.env \
      --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-     healthbridge-garmin:0.1.1
+     healthbridge-garmin:0.2.0
    ```
 
 4. Vérifier qu'elle a démarré :
@@ -49,7 +49,7 @@ Les commandes supposent Nextcloud AIO, dont le réseau Docker s'appelle `nextclo
    sudo docker logs healthbridge-garmin
    ```
 
-   La première ligne doit annoncer « Health Bridge Garmin gateway 0.1.1 ».
+   La première ligne doit annoncer « Health Bridge Garmin gateway 0.2.0 ».
 
 5. Dans Nextcloud, Paramètres d'administration, section « Données de santé », bloc Garmin :
    - Adresse de la passerelle : `http://healthbridge-garmin:8765`
@@ -65,13 +65,23 @@ Les échanges entre Nextcloud et la passerelle sont en HTTP simple, à l'intéri
 
 | Donnée Garmin | Type Health Bridge |
 | --- | --- |
-| Résumé du jour | `steps`, `distance`, `floors_climbed`, `active_calories`, `total_calories`, `activity_moderate_duration`, `activity_intense_duration`, `heart_rate_day_min`, `heart_rate_day_max`, `resting_heart_rate` |
-| Nuit | `sleep_duration`, `sleep_time_in_bed`, `sleep_deep_duration`, `sleep_light_duration`, `sleep_rem_duration`, `sleep_awake_duration`, `sleep_wakeups`, `sleep_score`, `respiratory_rate_sleep_avg`, `heart_rate_sleep_avg` |
+| Résumé du jour | `steps`, `distance`, `floors_climbed`, `active_calories`, `total_calories`, `activity_moderate_duration`, `activity_intense_duration`, `heart_rate_day_min`, `heart_rate_day_max`, `resting_heart_rate`, `floors_descended`, `resting_calories`, `sedentary_duration`, `active_duration`, `highly_active_duration`, `stress_avg`, `stress_max`, `stress_rest_duration`, `stress_low_duration`, `stress_medium_duration`, `stress_high_duration`, `body_battery_high`, `body_battery_low`, `body_battery_charged`, `body_battery_drained`, `spo2_day_avg`, `spo2_day_min`, `respiratory_rate_day_avg` |
+| Nuit | `sleep_duration`, `sleep_time_in_bed`, `sleep_deep_duration`, `sleep_light_duration`, `sleep_rem_duration`, `sleep_awake_duration`, `sleep_wakeups`, `sleep_score`, `respiratory_rate_sleep_avg`, `heart_rate_sleep_avg`, `respiratory_rate_sleep_min`, `respiratory_rate_sleep_max`, `spo2_sleep_avg`, `spo2_sleep_min`, `stress_sleep_avg`, `heart_rate_variability_sleep`, `body_battery_sleep_gain`, `nap_duration` |
 | Pesée | `weight`, `fat_ratio`, `bone_mass`, `muscle_mass` |
+| Forme | `vo2_max`, `fitness_age`, `training_readiness` |
+| Tension saisie dans Garmin | `bp_systolic`, `bp_diastolic`, `heart_rate` |
+| Eau bue saisie dans Garmin | `water_intake` |
+| Séance de sport | `workout_duration`, `workout_distance`, `workout_calories`, `workout_elevation_gain`, `workout_heart_rate_avg`, `workout_heart_rate_max`, `workout_training_load` |
+
+Votre compte ne fournira qu'une partie de cette liste : tout dépend de vos appareils. Une donnée absente est simplement ignorée.
 
 À chaque synchronisation, Health Bridge relit les trois derniers jours, puis remonte l'historique de 14 jours supplémentaires. Un an d'historique demande donc environ un jour. Ce rythme lent est volontaire : il évite de se faire bloquer par Garmin.
 
-Le stress, la « Body Battery », la variabilité cardiaque et les séances de sport ne sont pas encore repris.
+Limites de cette version :
+
+- Une séance de sport est gardée sous forme de chiffres (durée, distance, calories, fréquence cardiaque, charge). Son sport, son nom et son tracé GPS ne sont pas repris.
+- Les courbes détaillées dans la journée (fréquence cardiaque, stress ou énergie minute par minute) ne sont pas reprises : seulement les valeurs du jour et de la nuit.
+- Les noms de champs de la forme, de la tension, de l'eau bue et des séances viennent de la documentation de la bibliothèque, pas d'un essai sur un vrai compte. Les journaux de la passerelle disent ce qui a réellement été lu.
 
 ## Mise à jour et arrêt
 

@@ -10,7 +10,7 @@
 - Access tokens are stored encrypted.
 - Charts of your weight, heart, activity and sleep, over the period you choose.
 - Your data is yours: read-only API, CSV and JSON export, one-click deletion.]]></description>
-	<version>0.4.0</version>
+	<version>0.5.0</version>
 	<licence>agpl</licence>
 	<author>Boris Solodki</author>
 	<namespace>HealthBridge</namespace>

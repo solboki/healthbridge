@@ -26,6 +26,24 @@ _DAY_FIELDS: dict[str, tuple[str, float]] = {
     "minHeartRate": ("heart_rate_day_min", 1),
     "maxHeartRate": ("heart_rate_day_max", 1),
     "restingHeartRate": ("resting_heart_rate", 1),
+    "floorsDescended": ("floors_descended", 1),
+    "bmrKilocalories": ("resting_calories", 1),
+    "sedentarySeconds": ("sedentary_duration", 1),
+    "activeSeconds": ("active_duration", 1),
+    "highlyActiveSeconds": ("highly_active_duration", 1),
+    "averageStressLevel": ("stress_avg", 1),
+    "maxStressLevel": ("stress_max", 1),
+    "restStressDuration": ("stress_rest_duration", 1),
+    "lowStressDuration": ("stress_low_duration", 1),
+    "mediumStressDuration": ("stress_medium_duration", 1),
+    "highStressDuration": ("stress_high_duration", 1),
+    "bodyBatteryHighestValue": ("body_battery_high", 1),
+    "bodyBatteryLowestValue": ("body_battery_low", 1),
+    "bodyBatteryChargedValue": ("body_battery_charged", 1),
+    "bodyBatteryDrainedValue": ("body_battery_drained", 1),
+    "averageSpo2": ("spo2_day_avg", 1),
+    "lowestSpo2": ("spo2_day_min", 1),
+    "avgWakingRespirationValue": ("respiratory_rate_day_avg", 1),
 }
 
 # Garmin field of a night => (Health Bridge type, multiplier)
@@ -38,6 +56,30 @@ _SLEEP_FIELDS: dict[str, tuple[str, float]] = {
     "awakeCount": ("sleep_wakeups", 1),
     "averageRespirationValue": ("respiratory_rate_sleep_avg", 1),
     "avgHeartRate": ("heart_rate_sleep_avg", 1),
+    "lowestRespirationValue": ("respiratory_rate_sleep_min", 1),
+    "highestRespirationValue": ("respiratory_rate_sleep_max", 1),
+    "averageSpO2Value": ("spo2_sleep_avg", 1),
+    "lowestSpO2Value": ("spo2_sleep_min", 1),
+    "avgSleepStress": ("stress_sleep_avg", 1),
+    "napTimeSeconds": ("nap_duration", 1),
+}
+
+# Garmin field of a workout => (Health Bridge type, multiplier)
+_WORKOUT_FIELDS: dict[str, tuple[str, float]] = {
+    "duration": ("workout_duration", 1),
+    "distance": ("workout_distance", 1),
+    "calories": ("workout_calories", 1),
+    "elevationGain": ("workout_elevation_gain", 1),
+    "averageHR": ("workout_heart_rate_avg", 1),
+    "maxHR": ("workout_heart_rate_max", 1),
+    "activityTrainingLoad": ("workout_training_load", 1),
+}
+
+# Garmin field of a blood pressure reading => (Health Bridge type, multiplier)
+_PRESSURE_FIELDS: dict[str, tuple[str, float]] = {
+    "systolic": ("bp_systolic", 1),
+    "diastolic": ("bp_diastolic", 1),
+    "pulse": ("heart_rate", 1),
 }
 
 # Garmin field of a weigh-in => (Health Bridge type, multiplier). Masses are grams.
@@ -52,6 +94,11 @@ _WEIGHT_FIELDS: dict[str, tuple[str, float]] = {
 _ZERO_MEANS_ABSENT = {
     "minHeartRate", "maxHeartRate", "restingHeartRate", "avgHeartRate",
     "averageRespirationValue", "weight", "bodyFat", "boneMass", "muscleMass",
+    "averageStressLevel", "maxStressLevel", "averageSpo2", "lowestSpo2",
+    "avgWakingRespirationValue", "lowestRespirationValue", "highestRespirationValue",
+    "averageSpO2Value", "lowestSpO2Value", "avgSleepStress", "napTimeSeconds",
+    "duration", "distance", "calories", "elevationGain", "averageHR", "maxHR",
+    "activityTrainingLoad", "systolic", "diastolic", "pulse",
 }
 
 
@@ -138,6 +185,19 @@ def sleep_points(day: dt.date, sleep: Any) -> list[Point]:
     score = _number(overall.get("value")) if isinstance(overall, dict) else None
     if score:
         points.append({"external_id": external_id, "type": "sleep_score", "value": score, "measured_at": measured_at})
+    # Heart rate variability of the night, in milliseconds. Garmin gives it
+    # next to the night or inside it, depending on the device.
+    variability = _number(sleep.get("avgOvernightHrv")) or _number(night.get("avgSleepHRV"))
+    if variability:
+        points.append({"external_id": external_id, "type": "heart_rate_variability_sleep", "value": round(variability, 3), "measured_at": measured_at})
+    # A night that drained the battery is not a gain: left out.
+    gain = _number(sleep.get("bodyBatteryChange"))
+    if gain:
+        points.append({"external_id": external_id, "type": "body_battery_sleep_gain", "value": gain, "measured_at": measured_at})
+    if "avgSpO2" in night and not any(point["type"] == "spo2_sleep_avg" for point in points):
+        oxygen = _number(night.get("avgSpO2"))
+        if oxygen:
+            points.append({"external_id": external_id, "type": "spo2_sleep_avg", "value": oxygen, "measured_at": measured_at})
     return points
 
 
@@ -155,3 +215,120 @@ def weight_points(body: Any) -> list[Point]:
             continue
         points.extend(_points(f"weight:{key}", entry, _WEIGHT_FIELDS, int(stamp // 1000)))
     return points
+
+
+def _noon(value: Any) -> tuple[str, int] | None:
+    """A "YYYY-MM-DD" date and its noon, UTC. For values Garmin gives per day."""
+    if not isinstance(value, str):
+        return None
+    try:
+        day = dt.date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+    return day.isoformat(), int(dt.datetime.combine(day, dt.time(12, 0), tzinfo=dt.timezone.utc).timestamp())
+
+
+def _gmt_seconds(value: Any) -> int | None:
+    """Garmin writes GMT times as "2026-11-26 17:02:11", as "...T17:02:11.0" or in milliseconds."""
+    number = _number(value)
+    if number:
+        return int(number // 1000) if number > 1e11 else int(number)
+    if not isinstance(value, str):
+        return None
+    moment = _parse_garmin_time(value.replace(" ", "T"))
+    if moment is None:
+        return None
+    return int(moment.replace(tzinfo=dt.timezone.utc).timestamp())
+
+
+def _rows(body: Any, *keys: str) -> list[dict[str, Any]]:
+    """The list of entries of an answer, whether it is the answer itself or sits under one of `keys`."""
+    if isinstance(body, dict):
+        for key in keys:
+            if isinstance(body.get(key), list):
+                body = body[key]
+                break
+    return [row for row in body if isinstance(row, dict)] if isinstance(body, list) else []
+
+
+def fitness_points(body: Any) -> list[Point]:
+    """VO2 max and fitness age, one value per day they were estimated."""
+    points: list[Point] = []
+    for row in _rows(body):
+        generic = row.get("generic")
+        if not isinstance(generic, dict):
+            continue
+        stamp = _noon(generic.get("calendarDate"))
+        if stamp is None:
+            continue
+        for field, measure_type in (("vo2MaxPreciseValue", "vo2_max"), ("fitnessAge", "fitness_age")):
+            number = _number(generic.get(field))
+            if field == "vo2MaxPreciseValue" and not number:
+                number = _number(generic.get("vo2MaxValue"))
+            if number:
+                points.append({"external_id": f"fitness:{stamp[0]}", "type": measure_type, "value": round(number, 3), "measured_at": stamp[1]})
+    return points
+
+
+def readiness_points(body: Any) -> list[Point]:
+    """Training readiness: Garmin recomputes it during the day, the last one is kept."""
+    latest: dict[str, tuple[str, float]] = {}
+    for row in _rows(body):
+        stamp = _noon(row.get("calendarDate"))
+        score = _number(row.get("score"))
+        if stamp is None or score is None:
+            continue
+        moment = row.get("timestamp") if isinstance(row.get("timestamp"), str) else ""
+        if stamp[0] not in latest or moment >= latest[stamp[0]][0]:
+            latest[stamp[0]] = (moment, score)
+    points: list[Point] = []
+    for day in sorted(latest):
+        stamp = _noon(day)
+        if stamp is not None:
+            points.append({"external_id": f"readiness:{day}", "type": "training_readiness", "value": latest[day][1], "measured_at": stamp[1]})
+    return points
+
+
+def pressure_points(body: Any) -> list[Point]:
+    """Blood pressure readings entered in Garmin Connect or sent by a Garmin cuff."""
+    points: list[Point] = []
+    for summary in _rows(body, "measurementSummaries"):
+        for reading in _rows(summary.get("measurements")):
+            measured_at = _gmt_seconds(reading.get("measurementTimestampGMT"))
+            key = reading.get("version")
+            if not measured_at:
+                continue
+            if isinstance(key, bool) or not isinstance(key, (int, str)) or key == "":
+                key = measured_at
+            points.extend(_points(f"pressure:{key}", reading, _PRESSURE_FIELDS, measured_at))
+    return points
+
+
+def hydration_points(body: Any) -> list[Point]:
+    """Water intake of a day, in millilitres, as entered by the user."""
+    points: list[Point] = []
+    for row in _rows(body):
+        stamp = _noon(row.get("calendarDate"))
+        values = row.get("values") if isinstance(row.get("values"), dict) else row
+        intake = _number(values.get("valueInML"))
+        if stamp is None or not intake:
+            continue
+        points.append({"external_id": f"water:{stamp[0]}", "type": "water_intake", "value": round(intake, 3), "measured_at": stamp[1]})
+    return points
+
+
+def workout_points(body: Any) -> list[Point]:
+    """Recorded workouts. Stamped at their start. The sport is not kept."""
+    points: list[Point] = []
+    for workout in _rows(body):
+        key = workout.get("activityId")
+        measured_at = _gmt_seconds(workout.get("startTimeGMT"))
+        if not measured_at or isinstance(key, bool) or not isinstance(key, (int, str)) or key == "":
+            continue
+        points.extend(_points(f"workout:{key}", workout, _WORKOUT_FIELDS, measured_at))
+    return points
+
+
+def field_names(value: Any) -> list[str]:
+    """Names of the fields of an answer, without any value. For the log."""
+    return sorted(str(key) for key in value) if isinstance(value, dict) else []

@@ -16,7 +16,7 @@ from . import mapping
 
 LOG = logging.getLogger("healthbridge_garmin")
 
-# One fetch covers at most this many days: about two requests per day.
+# One fetch covers at most this many days: two requests per day, plus six per range.
 MAX_DAYS = 40
 # Pause between two requests to Garmin, in seconds.
 PAUSE = 0.3
@@ -140,13 +140,37 @@ class GarminService:
                 if self._pause > 0:
                     time.sleep(self._pause)
 
+        described = False
         for day in days:
             iso = day.isoformat()
-            points.extend(mapping.day_points(day, call("daily summary", day, lambda: garmin.get_stats(iso))))
-            points.extend(mapping.sleep_points(day, call("sleep", day, lambda: garmin.get_sleep_data(iso))))
+            summary = call("daily summary", day, lambda: garmin.get_stats(iso))
+            sleep = call("sleep", day, lambda: garmin.get_sleep_data(iso))
+            points.extend(mapping.day_points(day, summary))
+            points.extend(mapping.sleep_points(day, sleep))
+            if not described and isinstance(summary, dict) and isinstance(sleep, dict) and sleep.get("dailySleepDTO"):
+                # Names only, never a value: they tell what this account and
+                # its devices provide, and whether Garmin renamed something.
+                described = True
+                LOG.info("fields of a day: %s", ", ".join(mapping.field_names(summary)))
+                LOG.info("fields of a night: %s", ", ".join(mapping.field_names(sleep.get("dailySleepDTO"))))
+                LOG.info("fields next to a night: %s", ", ".join(mapping.field_names(sleep)))
         for start, end in ranges:
-            body = call("weight", start, lambda: garmin.get_body_composition(start.isoformat(), end.isoformat()))
+            first, last = start.isoformat(), end.isoformat()
+            body = call("weight", start, lambda: garmin.get_body_composition(first, last))
             points.extend(mapping.weight_points(body))
+            # Not every account or device has these. A refusal is logged and
+            # the fetch goes on: it must not hold back the days already read.
+            for label, reader, mapper in (
+                ("fitness", lambda: garmin.get_max_metrics_range(first, last), mapping.fitness_points),
+                ("training readiness", lambda: garmin.get_training_readiness_range(first, last), mapping.readiness_points),
+                ("blood pressure", lambda: garmin.get_blood_pressure(first, last), mapping.pressure_points),
+                ("hydration", lambda: garmin.get_daily_hydration_stats(first, last), mapping.hydration_points),
+                ("workouts", lambda: garmin.get_activities_by_date(first, last), mapping.workout_points),
+            ):
+                found = mapper(call(label, None, reader))
+                LOG.info("%s: %d values", label, len(found))
+                points.extend(found)
+        LOG.info("types read: %s", ", ".join(sorted({point["type"] for point in points})) or "none")
 
         return {
             "status": "ok",
