@@ -59,9 +59,9 @@
 			<tbody>
 				<?php foreach ($_['summary'] as $row): ?>
 					<tr>
-						<td><?php p($l->t($row['label'])); ?></td>
+						<td><?php p($row['knownType'] ? $l->t($row['label']) : $row['label']); ?></td>
 						<td class="healthbridge-number"><?php p((string)$row['count']); ?></td>
-						<td class="healthbridge-number"><?php p(\OCA\HealthBridge\Model\MeasureType::formatValue($row['value'], $l->getLocaleCode()) . ' ' . $l->t($row['displayUnit'])); ?></td>
+						<td class="healthbridge-number"><?php p(\OCA\HealthBridge\Model\MeasureType::formatValue($row['value'], $l->getLocaleCode()) . ' ' . ($row['displayUnit'] === 'years' ? $l->t('years') : $row['displayUnit'])); ?></td>
 						<td><?php p($l->l('date', $row['last'])); ?></td>
 						<td><?php p($l->l('date', $row['first'])); ?></td>
 					</tr>

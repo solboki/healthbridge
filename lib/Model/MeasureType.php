@@ -77,7 +77,10 @@ final class MeasureType {
 	/**
 	 * Units as people write them. The API and the exports keep UCUM codes.
 	 *
-	 * @var array<string, string> UCUM unit => English display unit, translated in the templates
+	 * Never pass these to the translator: "%" would be read as a placeholder.
+	 * Only "years" is translated, explicitly, in the template.
+	 *
+	 * @var array<string, string> UCUM unit => English display unit
 	 */
 	public const DISPLAY_UNITS = [
 		'mm[Hg]' => 'mmHg',

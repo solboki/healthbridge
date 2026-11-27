@@ -46,6 +46,8 @@ class Personal implements ISettings {
 		foreach ($this->measures->summaryByType($userId) as $type => $row) {
 			$summary[] = $row + [
 				'label' => MeasureType::label($type),
+				// Only our own labels go through the translator: it reads "%" as a placeholder.
+				'knownType' => MeasureType::isKnown($type),
 				'displayUnit' => MeasureType::displayUnit($row['unit']),
 			];
 		}

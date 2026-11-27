@@ -56,7 +56,6 @@ OC.L10N.register(
     "Pulse wave velocity": "Vitesse de l'onde de pouls",
     "VO2 max": "VO2 max",
     "Vascular age": "Âge vasculaire",
-    "years": "ans",
-    "bpm": "bpm"
+    "years": "ans"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
