@@ -7,6 +7,7 @@ namespace OCA\HealthBridge\Controller;
 use OCA\HealthBridge\AppInfo\Application;
 use OCA\HealthBridge\Db\ConnectionMapper;
 use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Db\WorkoutMapper;
 use OCA\HealthBridge\Provider\ProviderException;
 use OCA\HealthBridge\Service\SyncService;
 use OCP\AppFramework\Controller;
@@ -26,6 +27,7 @@ class ConnectionController extends Controller {
 		private ?string $userId,
 		private ConnectionMapper $connections,
 		private MeasureMapper $measures,
+		private WorkoutMapper $workouts,
 		private SyncService $syncService,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -60,6 +62,9 @@ class ConnectionController extends Controller {
 			$this->connections->delete($connection);
 		}
 		$deleted = $deleteData ? $this->measures->deleteForUser($this->userId, $provider) : 0;
+		if ($deleteData) {
+			$this->workouts->deleteForUser($this->userId, $provider);
+		}
 		return new JSONResponse(['status' => 'ok', 'deleted' => $deleted]);
 	}
 
@@ -72,6 +77,7 @@ class ConnectionController extends Controller {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
 		$deleted = $this->measures->deleteForUser($this->userId);
+		$this->workouts->deleteForUser($this->userId);
 		// Start again from the full history on the next synchronization.
 		foreach ($this->connections->findAllForUser($this->userId) as $connection) {
 			$connection->setSyncCursor(0);

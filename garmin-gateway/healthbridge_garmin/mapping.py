@@ -342,6 +342,26 @@ def workout_points(body: Any) -> list[Point]:
     return points
 
 
+def workout_infos(body: Any) -> list[dict[str, Any]]:
+    """Sport, name and start of each workout. Same external ids as workout_points."""
+    infos: list[dict[str, Any]] = []
+    for workout in _rows(body):
+        key = workout.get("activityId")
+        started_at = _gmt_seconds(workout.get("startTimeGMT"))
+        if not started_at or isinstance(key, bool) or not isinstance(key, (int, str)) or key == "":
+            continue
+        kind = workout.get("activityType")
+        sport = kind.get("typeKey") if isinstance(kind, dict) else None
+        name = workout.get("activityName")
+        infos.append({
+            "external_id": f"workout:{key}",
+            "sport": sport if isinstance(sport, str) and sport else "other",
+            "name": name[:200] if isinstance(name, str) else None,
+            "started_at": started_at,
+        })
+    return infos
+
+
 def field_names(value: Any) -> list[str]:
     """Names of the fields of an answer, without any value. For the log."""
     return sorted(str(key) for key in value) if isinstance(value, dict) else []

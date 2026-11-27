@@ -8,8 +8,11 @@ use OCA\HealthBridge\Db\Connection;
 use OCA\HealthBridge\Db\ConnectionMapper;
 use OCA\HealthBridge\Db\Measure;
 use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Db\Workout;
+use OCA\HealthBridge\Db\WorkoutMapper;
 use OCA\HealthBridge\Model\MeasurePoint;
 use OCA\HealthBridge\Model\TokenSet;
+use OCA\HealthBridge\Model\WorkoutInfo;
 use OCA\HealthBridge\Provider\IProvider;
 use OCA\HealthBridge\Provider\ProviderException;
 use OCA\HealthBridge\Provider\ProviderRegistry;
@@ -27,6 +30,7 @@ class SyncService {
 		private ProviderRegistry $registry,
 		private ConnectionMapper $connections,
 		private MeasureMapper $measures,
+		private WorkoutMapper $workouts,
 		private TokenVault $vault,
 		private ITimeFactory $time,
 		private LoggerInterface $logger,
@@ -76,7 +80,10 @@ class SyncService {
 				$accessToken, $connection->getSyncCursor(), self::scopeList($connection->getScopes()),
 			);
 			$this->keepRotatedTokens($connection, $result->rotatedTokens, $accessToken);
-			$changed = $this->measures->transactional(fn (): int => $this->store($connection, $result->points));
+			$changed = $this->measures->transactional(function () use ($connection, $result): int {
+				$this->storeWorkouts($connection, $result->workouts);
+				return $this->store($connection, $result->points);
+			});
 			$connection->setSyncCursor($result->cursor);
 			$connection->setLastSync($this->time->getTime());
 			$connection->setLastStatus('ok');
@@ -153,6 +160,40 @@ class SyncService {
 			$known[$key] = ['value' => $point->value, 'measuredAt' => $point->measuredAt];
 		}
 		return $changed;
+	}
+
+	/**
+	 * Sport and name of the workouts. A workout renamed at the provider is renamed here.
+	 *
+	 * @param list<WorkoutInfo> $workouts
+	 */
+	private function storeWorkouts(Connection $connection, array $workouts): void {
+		if ($workouts === []) {
+			return;
+		}
+		$userId = $connection->getUserId();
+		$providerId = $connection->getProvider();
+		$known = $this->workouts->findByExternalIds($userId, $providerId, array_map(static fn (WorkoutInfo $w): string => $w->externalId, $workouts));
+		foreach ($workouts as $info) {
+			$stored = $known[$info->externalId] ?? null;
+			if ($stored === null) {
+				$stored = new Workout();
+				$stored->setUserId($userId);
+				$stored->setProvider($providerId);
+				$stored->setExternalId($info->externalId);
+				$stored->setSport($info->sport);
+				$stored->setName($info->name);
+				$stored->setStartedAt($info->startedAt);
+				$stored->setImportedAt($this->time->getTime());
+				// A provider may send the same workout twice in one answer.
+				$known[$info->externalId] = $this->workouts->insert($stored);
+			} elseif ($stored->getSport() !== $info->sport || $stored->getName() !== $info->name || $stored->getStartedAt() !== $info->startedAt) {
+				$stored->setSport($info->sport);
+				$stored->setName($info->name);
+				$stored->setStartedAt($info->startedAt);
+				$this->workouts->update($stored);
+			}
+		}
 	}
 
 	/**

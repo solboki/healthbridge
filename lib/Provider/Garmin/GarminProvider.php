@@ -10,6 +10,8 @@ use OCA\HealthBridge\Model\FetchResult;
 use OCA\HealthBridge\Model\LoginStep;
 use OCA\HealthBridge\Model\MeasurePoint;
 use OCA\HealthBridge\Model\MeasureType;
+use OCA\HealthBridge\Model\Sport;
+use OCA\HealthBridge\Model\WorkoutInfo;
 use OCA\HealthBridge\Model\TokenSet;
 use OCA\HealthBridge\Provider\ICredentialProvider;
 use OCA\HealthBridge\Provider\ProviderException;
@@ -155,7 +157,15 @@ class GarminProvider implements ICredentialProvider {
 			}
 		}
 
-		return new FetchResult($points, $newCursor, $rotated);
+		$workouts = [];
+		foreach ((is_array($answer['workouts'] ?? null) ? $answer['workouts'] : []) as $raw) {
+			$workout = $this->workout($raw);
+			if ($workout !== null) {
+				$workouts[] = $workout;
+			}
+		}
+
+		return new FetchResult($points, $newCursor, $rotated, $workouts);
 	}
 
 	/** Calendar day a point belongs to, as YYYY-MM-DD. */
@@ -185,6 +195,21 @@ class GarminProvider implements ICredentialProvider {
 			MeasureType::UNITS[$raw['type']],
 			$raw['measured_at'],
 		);
+	}
+
+	/** Checked like a point: the name is free text typed by the user, kept short and without control characters. */
+	private function workout(mixed $raw): ?WorkoutInfo {
+		if (!is_array($raw)
+			|| !is_string($raw['external_id'] ?? null) || $raw['external_id'] === '' || strlen($raw['external_id']) > 128
+			|| !is_int($raw['started_at'] ?? null) || $raw['started_at'] <= 0) {
+			return null;
+		}
+		$name = null;
+		if (is_string($raw['name'] ?? null) && mb_check_encoding($raw['name'], 'UTF-8')) {
+			$clean = trim((string)preg_replace('/[\p{Cc}\p{Cf}]+/u', ' ', $raw['name']));
+			$name = $clean === '' ? null : mb_substr($clean, 0, 200);
+		}
+		return new WorkoutInfo($raw['external_id'], Sport::code($raw['sport'] ?? null), $name, $raw['started_at']);
 	}
 
 	/**

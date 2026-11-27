@@ -59,6 +59,11 @@ function page(response, saved) {
 		parts[name].className = name
 		parts[name].hidden = name !== 'hb-sections'
 	}
+	const workouts = root.appendChild(new Node('section'))
+	workouts.className = 'hb-workouts'
+	workouts.hidden = true
+	workouts.appendChild(new Node('tbody'))
+	parts['hb-workouts'] = workouts
 	const buttons = [30, 90, 365, 0].map((days) => {
 		const button = root.appendChild(new Node('button'))
 		button.className = 'hb-period'
@@ -71,6 +76,7 @@ function page(response, saved) {
 		hoursMinutes: '{h} h {m} min', minutes: '{m} min', hours: '{h} h', weekOf: 'Week of {date}',
 		totalDay: 'per day', totalWeek: 'daily average, by week', totalMonth: 'daily average, by month',
 		readingWeek: 'weekly average', chartOf: 'Chart: {title}.',
+		kilometres: '{value} km', beats: '{value} bpm', kilocalories: '{value} kcal',
 	}
 	const ready = []
 	const windowListeners = {}
@@ -108,6 +114,10 @@ const serie = (provider, name, values, start, step) => {
 }
 const data = {
 	from, to, days: 90, timezone: 'Europe/Paris',
+	workouts: [
+		{ time: to - 3600, sport: 'Trail', name: '<b>Tour</b> du lac', source: 'Garmin', duration: 2710.4, distance: 8012, calories: 540, heartRate: 148 },
+		{ time: to - DAY, sport: 'Yoga', name: '', source: 'Garmin', duration: 1800, distance: null, calories: null, heartRate: null },
+	],
 	sections: [
 		{ id: 'body', title: 'Corps', charts: [
 			{ id: 'weight', title: 'Poids', unit: 'kg', duration: false, total: false, bucket: null,
@@ -173,6 +183,14 @@ const data = {
 	// Durations read as hours and minutes.
 	assert.match(sleep.querySelector('.hb-stat-value').textContent, /^25 min$/)
 	assert.ok(sleep.querySelectorAll('.hb-tick').some((n) => /^\d+ h$/.test(n.text)), 'hour labels')
+
+	// Workouts: one row each; a missing figure leaves an empty cell.
+	assert.equal(p.parts['hb-workouts'].hidden, false)
+	const sessions = p.parts['hb-workouts'].querySelector('tbody').children
+	assert.equal(sessions.length, 2)
+	assert.deepEqual(sessions[0].children.slice(1).map((cell) => cell.text.replace(/\s/g, ' ')), ['Trail', '<b>Tour</b> du lac', '45 min', '8,01 km', '148 bpm', '540 kcal'])
+	assert.deepEqual(sessions[1].children.slice(1).map((cell) => cell.text), ['Yoga', '', '30 min', '', '', ''])
+	assert.ok(!/NaN|undefined|Invalid|\{\w+\}/.test(sessions[0].textContent + sessions[1].textContent))
 
 	// Hover, keyboard, leave.
 	for (const card of cards) {
@@ -243,6 +261,7 @@ const data = {
 	await settle()
 	assert.equal(p.parts['hb-empty'].hidden, false)
 	assert.equal(p.parts['hb-message'].hidden, true)
+	assert.equal(p.parts['hb-workouts'].hidden, true)
 
 	// Server error.
 	p = page(() => Promise.reject(new Error('HTTP 500')))

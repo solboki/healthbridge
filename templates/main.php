@@ -29,6 +29,26 @@ $periodLabels = [
 		</p>
 		<div class="hb-sections" aria-live="polite"></div>
 
+		<section class="hb-workouts" hidden>
+			<h3 class="hb-section-title"><?php p($l->t('Workouts')); ?></h3>
+			<div class="hb-workouts-scroll">
+				<table class="hb-table hb-workouts-table">
+					<thead>
+						<tr>
+							<th><?php p($l->t('Date')); ?></th>
+							<th><?php p($l->t('Sport')); ?></th>
+							<th><?php p($l->t('Name')); ?></th>
+							<th class="hb-number"><?php p($l->t('Duration')); ?></th>
+							<th class="hb-number"><?php p($l->t('Distance')); ?></th>
+							<th class="hb-number"><?php p($l->t('Average heart rate')); ?></th>
+							<th class="hb-number"><?php p($l->t('Calories')); ?></th>
+						</tr>
+					</thead>
+					<tbody></tbody>
+				</table>
+			</div>
+		</section>
+
 		<p class="hb-footnote">
 			<a href="<?php p($_['settingsUrl']); ?>"><?php p($l->t('Sources, export and deletion')); ?></a>
 		</p>
@@ -47,6 +67,9 @@ $periodLabels = [
 				  data-total-week="<?php p($l->t('daily average, by week')); ?>"
 				  data-total-month="<?php p($l->t('daily average, by month')); ?>"
 				  data-reading-week="<?php p($l->t('weekly average')); ?>"
+				  data-kilometres="<?php p($l->t('%s km', ['{value}'])); ?>"
+				  data-beats="<?php p($l->t('%s bpm', ['{value}'])); ?>"
+				  data-kilocalories="<?php p($l->t('%s kcal', ['{value}'])); ?>"
 				  data-chart-of="<?php p($l->t('Chart: %s. Use the left and right arrow keys to read the values.', ['{title}'])); ?>"></template>
 	</div>
 </div>

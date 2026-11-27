@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	const sections = root.querySelector('.hb-sections')
 	const message = root.querySelector('.hb-message')
 	const empty = root.querySelector('.hb-empty')
+	const workouts = root.querySelector('.hb-workouts')
 	const SVG = 'http://www.w3.org/2000/svg'
 	const STORAGE_KEY = 'healthbridge.period'
 
@@ -364,10 +365,34 @@ document.addEventListener('DOMContentLoaded', () => {
 		return card
 	}
 
+	/** The workouts of the period, most recent first. A missing figure leaves its cell empty. */
+	const renderWorkouts = (list) => {
+		if (!workouts) {
+			return
+		}
+		const body = workouts.querySelector('tbody')
+		body.textContent = ''
+		workouts.hidden = list.length === 0
+		list.forEach((workout) => {
+			const row = el('tr')
+			row.appendChild(el('td', '', timeFormat.format(new Date(workout.time * 1000))))
+			row.appendChild(el('td', '', workout.sport))
+			row.appendChild(el('td', 'hb-workout-name', workout.name))
+			const number = (value, content) => row.appendChild(el('td', 'hb-number', value === null || value === undefined ? '' : content(value)))
+			number(workout.duration, (value) => formatValue({ duration: true }, value))
+			number(workout.distance, (value) => fill(text.kilometres, { value: formatNumber(value / 1000, 2) }))
+			number(workout.heartRate, (value) => fill(text.beats, { value: formatNumber(value, 0) }))
+			number(workout.calories, (value) => fill(text.kilocalories, { value: formatNumber(value, 0) }))
+			body.appendChild(row)
+		})
+	}
+
 	const render = (data) => {
 		redraws.length = 0
 		sections.textContent = ''
-		empty.hidden = data.sections.length > 0
+		const list = Array.isArray(data.workouts) ? data.workouts : []
+		renderWorkouts(list)
+		empty.hidden = data.sections.length > 0 || list.length > 0
 		const period = { from: data.from, to: data.to }
 		data.sections.forEach((section) => {
 			const block = el('section', 'hb-section')

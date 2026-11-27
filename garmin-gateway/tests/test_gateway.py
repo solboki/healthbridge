@@ -97,7 +97,10 @@ class FakeGarmin:
         return []
 
     def get_activities_by_date(self, start: str, end: str) -> list[dict[str, Any]]:
-        return []
+        if start != "2026-11-01":
+            return []
+        return [{"activityId": 987, "startTimeGMT": "2026-11-01 17:02:11", "duration": 2710.4,
+                 "activityName": "Tour du lac", "activityType": {"typeKey": "trail_running", "typeId": 6}}]
 
 
 def service() -> GarminService:
@@ -257,6 +260,18 @@ class MappingTest(unittest.TestCase):
             self.assertNotIn(leaked, described)
         self.assertEqual("{a: {b: {c: {...}}}}", mapping.shape({"a": {"b": {"c": {"d": 1}}}}))
 
+    def test_workout_infos(self) -> None:
+        start = int(dt.datetime(2026, 11, 26, 17, 2, 11, tzinfo=dt.timezone.utc).timestamp())
+        self.assertEqual([
+            {"external_id": "workout:987", "sport": "trail_running", "name": "Tour du lac", "started_at": start},
+            {"external_id": "workout:988", "sport": "other", "name": None, "started_at": start},
+        ], mapping.workout_infos([
+            {"activityId": 987, "startTimeGMT": "2026-11-26 17:02:11", "activityName": "Tour du lac", "activityType": {"typeKey": "trail_running"}},
+            {"activityId": 988, "startTimeGMT": "2026-11-26 17:02:11", "activityName": 12, "activityType": None},
+            {"activityId": None, "startTimeGMT": "2026-11-26 17:02:11"},
+        ]))
+        self.assertEqual(200, len(mapping.workout_infos([{"activityId": 1, "startTimeGMT": "2026-11-26 17:02:11", "activityName": "x" * 500}])[0]["name"]))
+
     def test_field_names_never_hold_values(self) -> None:
         self.assertEqual(["a", "b"], mapping.field_names({"b": 72.4, "a": "secret"}))
         self.assertEqual([], mapping.field_names([1, 2]))
@@ -317,10 +332,16 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual('{"di_token": "new"}', result["tokens"])  # the renewed session goes back
         self.assertEqual([], result["failed_days"])
         # Three values per day, and VO2 max with fitness age once per range.
-        self.assertEqual(9 + 4, len(result["points"]))
+        self.assertEqual(9 + 4 + 1, len(result["points"]))
         self.assertEqual(
-            {"day:2026-11-01", "day:2026-11-25", "day:2026-11-26", "fitness:2026-11-01", "fitness:2026-11-25"},
+            {"day:2026-11-01", "day:2026-11-25", "day:2026-11-26", "fitness:2026-11-01", "fitness:2026-11-25", "workout:987"},
             {p["external_id"] for p in result["points"]},
+        )
+        # The workout comes with its sport and its name, under the id of its figures.
+        self.assertEqual(
+            [{"external_id": "workout:987", "sport": "trail_running", "name": "Tour du lac",
+              "started_at": int(dt.datetime(2026, 11, 1, 17, 2, 11, tzinfo=dt.timezone.utc).timestamp())}],
+            result["workouts"],
         )
         # A reading the watch does not offer fails without spoiling the days.
         self.assertIn("fitness:2026-11-01:2026-11-01", garmin.calls)

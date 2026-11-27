@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Workouts keep their sport and their name (gateway 0.3.0 required). New table `healthbridge_workouts`; the figures of a workout stay measures, under the same identifier.
+- Charts page: list of the workouts of the period, with sport, name, time, distance, average heart rate and calories. About fifty sports are named and translated; any other reads as its code.
+- API: `/api/v1/workouts`. The JSON export gains a `workouts` list; the CSV export still holds the measures only.
+- Workouts are erased with the measures: on "delete everything", on disconnecting with deletion, and when the account is removed.
+- On upgrade, the Garmin history is read again from today backwards to name the workouts already imported.
+
 ## 0.5.0
 
 - Gateway 0.2.1: fitness age for accounts without a VO2 max; an answer the gateway could not read is described in its log (names only).

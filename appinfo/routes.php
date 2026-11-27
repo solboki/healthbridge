@@ -28,6 +28,7 @@ return [
 	'ocs' => [
 		// Read-only API for third-party tools.
 		['name' => 'measure_api#index', 'url' => '/api/v1/measures', 'verb' => 'GET'],
+		['name' => 'measure_api#workouts', 'url' => '/api/v1/workouts', 'verb' => 'GET'],
 		['name' => 'measure_api#types', 'url' => '/api/v1/types', 'verb' => 'GET'],
 	],
 ];

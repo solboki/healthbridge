@@ -11,6 +11,7 @@ use OCA\HealthBridge\Db\MeasureMapper;
 use OCA\HealthBridge\Provider\Garmin\GarminProvider;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Provider\Withings\WithingsProvider;
+use OCA\HealthBridge\Service\WorkoutReader;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IDateTimeZone;
 use OCP\IL10N;
@@ -26,10 +27,12 @@ class PageControllerTest extends TestCase {
 	private const NOW = 1795798800;
 
 	private MeasureMapper&MockObject $measures;
+	private WorkoutReader&MockObject $workouts;
 	private IL10N&MockObject $l10n;
 
 	private function controller(?string $userId = 'alice'): PageController {
 		$this->measures = $this->createMock(MeasureMapper::class);
+		$this->workouts = $this->createMock(WorkoutReader::class);
 		$withings = $this->createMock(WithingsProvider::class);
 		$withings->method('getId')->willReturn('withings');
 		$withings->method('getName')->willReturn('Withings');
@@ -49,7 +52,7 @@ class PageControllerTest extends TestCase {
 		);
 
 		return new PageController(
-			$this->createMock(IRequest::class), $userId, $this->measures, new ProviderRegistry($withings, $garmin),
+			$this->createMock(IRequest::class), $userId, $this->measures, $this->workouts, new ProviderRegistry($withings, $garmin),
 			$time, $zone, $this->l10n, $this->createMock(IURLGenerator::class),
 		);
 	}
@@ -161,5 +164,27 @@ class PageControllerTest extends TestCase {
 			$attribute = 'data-' . strtolower((string)preg_replace('/([A-Z])/', '-$1', $key)) . '="';
 			self::assertStringContainsString($attribute, $html, 'Missing text for the script: ' . $key);
 		}
+	}
+
+	public function testWorkoutsOfThePeriodAreListedWithTranslatedSports(): void {
+		$controller = $this->controller();
+		$this->measures->method('findForUser')->willReturn([]);
+		$this->workouts->expects(self::once())->method('list')
+			->with('alice', self::NOW - 30 * 86400, self::NOW, 100, 0, true)
+			->willReturn([
+				['id' => 'workout:2', 'provider' => 'garmin', 'sport' => 'trail_running', 'name' => '100 % plaisir', 'started_at' => self::NOW - 3600,
+					'measures' => ['workout_duration' => ['value' => 2710.4, 'unit' => 's'], 'workout_distance' => ['value' => 8012.0, 'unit' => 'm']]],
+				['id' => 'workout:1', 'provider' => 'garmin', 'sport' => 'underwater_hockey', 'name' => null, 'started_at' => self::NOW - 86400, 'measures' => []],
+			]);
+
+		$workouts = $controller->data('alice', 30)['workouts'];
+
+		self::assertSame([
+			'time' => self::NOW - 3600, 'sport' => 'Trail', 'name' => '100 % plaisir', 'source' => 'Garmin',
+			'duration' => 2710.4, 'distance' => 8012.0, 'calories' => null, 'heartRate' => null,
+		], $workouts[0]);
+		// A sport that is not listed reads as its code; nothing is lost.
+		self::assertSame('Underwater hockey', $workouts[1]['sport']);
+		self::assertSame('', $workouts[1]['name']);
 	}
 }

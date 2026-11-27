@@ -6,6 +6,7 @@ namespace OCA\HealthBridge\Controller;
 
 use OCA\HealthBridge\AppInfo\Application;
 use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Service\WorkoutReader;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -25,6 +26,7 @@ class ExportController extends Controller {
 		IRequest $request,
 		private ?string $userId,
 		private MeasureMapper $measures,
+		private WorkoutReader $workouts,
 		private ITimeFactory $time,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -52,11 +54,24 @@ class ExportController extends Controller {
 		$stamp = gmdate('Ymd', $this->time->getTime());
 
 		if ($format === 'json') {
+			// Sport and name of the workouts. Their figures are also among
+			// the measures; the CSV file holds the measures only.
+			$workouts = [];
+			for ($offset = 0; ; $offset += self::CHUNK) {
+				$chunk = $this->workouts->list($this->userId, null, null, self::CHUNK, $offset);
+				foreach ($chunk as $workout) {
+					$workouts[] = WorkoutReader::toPublicArray($workout);
+				}
+				if (count($chunk) < self::CHUNK) {
+					break;
+				}
+			}
 			$json = json_encode([
 				'format' => 'healthbridge-export',
 				'version' => 1,
 				'exported_at' => gmdate('Y-m-d\TH:i:s\Z', $this->time->getTime()),
 				'measures' => $rows,
+				'workouts' => $workouts,
 			], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 			return new DataDownloadResponse($json, "healthbridge-$stamp.json", 'application/json');
 		}

@@ -118,6 +118,7 @@ class GarminService:
             raise GatewayError("unexpected", f"Could not open the session ({type(error).__name__})") from None
 
         points: list[dict[str, Any]] = []
+        workouts: dict[str, dict[str, Any]] = {}
         failed: list[str] = []
 
         def call(label: str, day: dt.date | None, reader: Callable[[], Any]) -> Any:
@@ -170,6 +171,8 @@ class GarminService:
             ):
                 answer = call(label, None, reader)
                 found = mapper(answer)
+                if label == "workouts":
+                    workouts.update({info["external_id"]: info for info in mapping.workout_infos(answer)})
                 LOG.info("%s: %d values", label, len(found))
                 if not found and answer:
                     # Garmin answered something this gateway could not read:
@@ -184,6 +187,8 @@ class GarminService:
             "status": "ok",
             "tokens": _dump(garmin, tokens),
             "points": points,
+            # Sport and name of the workouts. Never logged: a name is free text.
+            "workouts": list(workouts.values()),
             "failed_days": failed,
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\HealthBridge\Tests\Unit;
 
 use OCA\HealthBridge\Model\MeasureType;
+use OCA\HealthBridge\Model\Sport;
 use PHPUnit\Framework\TestCase;
 
 class MeasureTypeTest extends TestCase {
@@ -33,6 +34,18 @@ class MeasureTypeTest extends TestCase {
 			// A type the application does not know would be dropped without a word.
 			self::assertTrue(MeasureType::isKnown($type), $type);
 		}
+	}
+
+	public function testEverySportIsTranslatedAndSafe(): void {
+		$french = json_decode((string)file_get_contents(__DIR__ . '/../../l10n/fr.json'), true)['translations'];
+		foreach (Sport::LABELS as $code => $label) {
+			self::assertSame($code, Sport::code($code));
+			self::assertArrayHasKey($label, $french);
+			self::assertStringNotContainsString('%', $label);
+		}
+		self::assertSame('Underwater hockey', Sport::label('underwater_hockey'));
+		self::assertSame('other', Sport::code('Trail Running'));
+		self::assertSame('other', Sport::code(12));
 	}
 
 	public function testDisplayUnit(): void {

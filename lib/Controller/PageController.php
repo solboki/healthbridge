@@ -7,8 +7,10 @@ namespace OCA\HealthBridge\Controller;
 use OCA\HealthBridge\AppInfo\Application;
 use OCA\HealthBridge\Db\MeasureMapper;
 use OCA\HealthBridge\Model\MeasureType;
+use OCA\HealthBridge\Model\Sport;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Service\SeriesBuilder;
+use OCA\HealthBridge\Service\WorkoutReader;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -31,6 +33,9 @@ class PageController extends Controller {
 
 	private const CHUNK = 5000;
 
+	/** The page lists the most recent workouts of the period, not all of them. */
+	private const WORKOUTS_SHOWN = 100;
+
 	/** Names of the two lines of the blood pressure chart. */
 	private const SHORT_NAMES = [
 		MeasureType::BP_SYSTOLIC => 'Systolic',
@@ -41,6 +46,7 @@ class PageController extends Controller {
 		IRequest $request,
 		private ?string $userId,
 		private MeasureMapper $measures,
+		private WorkoutReader $workouts,
 		private ProviderRegistry $registry,
 		private ITimeFactory $time,
 		private IDateTimeZone $timeZone,
@@ -116,7 +122,30 @@ class PageController extends Controller {
 			'days' => $days,
 			'timezone' => $zone->getName(),
 			'sections' => $sections,
+			'workouts' => $this->workoutList($userId, $from, $now),
 		];
+	}
+
+	/**
+	 * @return list<array<string, mixed>>
+	 */
+	private function workoutList(string $userId, int $from, int $to): array {
+		$list = [];
+		foreach ($this->workouts->list($userId, $from, $to, self::WORKOUTS_SHOWN, 0, true) as $workout) {
+			$figure = static fn (string $type): ?float => $workout['measures'][$type]['value'] ?? null;
+			$list[] = [
+				'time' => $workout['started_at'],
+				// Only a known sport goes through the translator; a name never does.
+				'sport' => Sport::isKnown($workout['sport']) ? $this->l10n->t(Sport::label($workout['sport'])) : Sport::label($workout['sport']),
+				'name' => $workout['name'] ?? '',
+				'source' => $this->registry->get($workout['provider'])?->getName() ?? $workout['provider'],
+				'duration' => $figure(MeasureType::WORKOUT_DURATION),
+				'distance' => $figure(MeasureType::WORKOUT_DISTANCE),
+				'calories' => $figure(MeasureType::WORKOUT_CALORIES),
+				'heartRate' => $figure(MeasureType::WORKOUT_HEART_RATE_AVG),
+			];
+		}
+		return $list;
 	}
 
 	/**

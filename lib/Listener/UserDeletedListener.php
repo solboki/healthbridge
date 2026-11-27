@@ -6,6 +6,7 @@ namespace OCA\HealthBridge\Listener;
 
 use OCA\HealthBridge\Db\ConnectionMapper;
 use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Db\WorkoutMapper;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\User\Events\UserDeletedEvent;
@@ -17,6 +18,7 @@ class UserDeletedListener implements IEventListener {
 	public function __construct(
 		private ConnectionMapper $connections,
 		private MeasureMapper $measures,
+		private WorkoutMapper $workouts,
 	) {
 	}
 
@@ -27,5 +29,6 @@ class UserDeletedListener implements IEventListener {
 		$userId = $event->getUser()->getUID();
 		$this->connections->deleteForUser($userId);
 		$this->measures->deleteForUser($userId);
+		$this->workouts->deleteForUser($userId);
 	}
 }

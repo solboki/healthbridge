@@ -25,7 +25,7 @@ Les commandes supposent Nextcloud AIO, dont le réseau Docker s'appelle `nextclo
 1. Construire l'image, depuis ce dossier :
 
    ```
-   sudo docker build -t healthbridge-garmin:0.2.1 .
+   sudo docker build -t healthbridge-garmin:0.3.0 .
    ```
 
 2. Créer le secret partagé, dans un fichier lisible par vous seul :
@@ -40,7 +40,7 @@ Les commandes supposent Nextcloud AIO, dont le réseau Docker s'appelle `nextclo
    sudo docker run -d --name healthbridge-garmin --restart unless-stopped \
      --network nextcloud-aio --env-file ~/healthbridge-garmin.env \
      --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-     healthbridge-garmin:0.2.1
+     healthbridge-garmin:0.3.0
    ```
 
 4. Vérifier qu'elle a démarré :
@@ -49,7 +49,7 @@ Les commandes supposent Nextcloud AIO, dont le réseau Docker s'appelle `nextclo
    sudo docker logs healthbridge-garmin
    ```
 
-   La première ligne doit annoncer « Health Bridge Garmin gateway 0.2.1 ».
+   La première ligne doit annoncer « Health Bridge Garmin gateway 0.3.0 ».
 
 5. Dans Nextcloud, Paramètres d'administration, section « Données de santé », bloc Garmin :
    - Adresse de la passerelle : `http://healthbridge-garmin:8765`
@@ -79,7 +79,7 @@ Votre compte ne fournira qu'une partie de cette liste : tout dépend de vos appa
 
 Limites de cette version :
 
-- Une séance de sport est gardée sous forme de chiffres (durée, distance, calories, fréquence cardiaque, charge). Son sport, son nom et son tracé GPS ne sont pas repris.
+- Une séance de sport est gardée avec son sport, son nom et ses chiffres (durée, distance, calories, fréquence cardiaque, charge). Son tracé GPS et son détail seconde par seconde ne sont pas repris. Le nom d'une séance n'est jamais écrit dans les journaux.
 - Les courbes détaillées dans la journée (fréquence cardiaque, stress ou énergie minute par minute) ne sont pas reprises : seulement les valeurs du jour et de la nuit.
 - Les noms de champs de la forme, de la tension, de l'eau bue et des séances viennent de la documentation de la bibliothèque, pas d'un essai sur un vrai compte. Les journaux de la passerelle disent ce qui a réellement été lu.
 

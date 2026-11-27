@@ -2,7 +2,7 @@
 
 Health Bridge est une application Nextcloud. Elle rapatrie chez vous les mesures de vos appareils de santé connectés, puis vous laisse les brancher sur les outils de votre choix.
 
-Cette version 0.5.0 est une version de jeunesse. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, stress, réserve d'énergie, variabilité cardiaque, forme, séances de sport, pesées). Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
+Cette version 0.6.0 est une version de jeunesse. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, stress, réserve d'énergie, variabilité cardiaque, forme, séances de sport, pesées). Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
 
 ## Le principe
 
@@ -68,6 +68,7 @@ curl -u "utilisateur:mot-de-passe-d-application" \
 | --- | --- |
 | `/api/v1/types` | Types de mesures présents, avec leur unité et leur nombre |
 | `/api/v1/measures` | Mesures, filtrables par `type`, `from`, `to`, avec `limit` et `offset` |
+| `/api/v1/workouts` | Séances de sport, avec leur sport, leur nom et leurs chiffres, filtrables par `from`, `to`, avec `limit` et `offset` |
 
 L'export complet en CSV ou en JSON se fait depuis la page des paramètres personnels.
 
@@ -106,7 +107,7 @@ Les limites à connaître :
 - Journal des accès consultable par l'utilisateur.
 - Révocation de l'autorisation côté Withings à la déconnexion (demande une requête signée).
 - Séances de sport Withings et détail du sommeil minute par minute.
-- Garmin : sport, nom et tracé des séances ; courbes détaillées dans la journée. Emballage de la passerelle en application externe Nextcloud (ExApp).
+- Garmin : tracé GPS des séances ; courbes détaillées dans la journée. Emballage de la passerelle en application externe Nextcloud (ExApp).
 - Export FHIR.
 - Envoi facultatif des mesures vers l'application Nextcloud Health (version 3), qui offre déjà journal, statistiques et tableau de bord.
 

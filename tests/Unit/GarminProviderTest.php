@@ -183,6 +183,32 @@ class GarminProviderTest extends TestCase {
 		self::assertSame(1, $provider->fetchMeasures('S', 2026102804, [])->cursor);
 	}
 
+	public function testWorkoutsAreCheckedLikePoints(): void {
+		$provider = $this->provider([['status' => 'ok', 'tokens' => 'S', 'points' => [], 'workouts' => [
+			['external_id' => 'workout:1', 'sport' => 'trail_running', 'name' => "  Tour\tdu lac\u{200B} ", 'started_at' => 1795798800],
+			['external_id' => 'workout:2', 'sport' => 'DROP TABLE', 'name' => str_repeat('é', 500), 'started_at' => 1795798800],
+			['external_id' => 'workout:3', 'sport' => null, 'name' => " \n ", 'started_at' => 1795798800],
+			['external_id' => '', 'sport' => 'running', 'name' => 'x', 'started_at' => 1795798800],
+			['external_id' => 'workout:5', 'sport' => 'running', 'name' => 'x', 'started_at' => '1795798800'],
+			'junk',
+		]]]);
+
+		$workouts = $provider->fetchMeasures('S', 1, [])->workouts;
+
+		self::assertCount(3, $workouts);
+		self::assertSame(['workout:1', 'trail_running', 'Tour du lac', 1795798800], [$workouts[0]->externalId, $workouts[0]->sport, $workouts[0]->name, $workouts[0]->startedAt]);
+		// A sport that does not look like a code is not kept; a name is cut to fit.
+		self::assertSame('other', $workouts[1]->sport);
+		self::assertSame(200, mb_strlen((string)$workouts[1]->name));
+		self::assertSame('other', $workouts[2]->sport);
+		self::assertNull($workouts[2]->name);
+	}
+
+	public function testAnOlderGatewayWithoutWorkoutsStillWorks(): void {
+		$provider = $this->provider([['status' => 'ok', 'tokens' => 'S', 'points' => []]]);
+		self::assertSame([], $provider->fetchMeasures('S', 1, [])->workouts);
+	}
+
 	public function testCompleteHistoryOnlyReadsRecentDays(): void {
 		$provider = $this->provider([['status' => 'ok', 'tokens' => 'S', 'points' => []]]);
 		$result = $provider->fetchMeasures('S', 1, []);

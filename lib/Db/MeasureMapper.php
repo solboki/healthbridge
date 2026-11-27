@@ -39,6 +39,25 @@ class MeasureMapper extends QBMapper {
 	}
 
 	/**
+	 * Measures that carry one of these external ids: the figures of workouts.
+	 *
+	 * @param list<string> $externalIds
+	 * @return list<Measure>
+	 */
+	public function findByExternalIds(string $userId, array $externalIds): array {
+		$found = [];
+		foreach (array_chunk(array_values(array_unique($externalIds)), 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from($this->getTableName())
+				->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+				->andWhere($qb->expr()->in('external_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)));
+			array_push($found, ...$this->findEntities($qb));
+		}
+		return $found;
+	}
+
+	/**
 	 * Everything already stored for one source, to tell new measures from
 	 * known ones without one query per measure.
 	 *

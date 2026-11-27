@@ -293,6 +293,22 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 	font-variant-numeric: tabular-nums;
 }
 
+.hb-workouts-scroll {
+	max-height: 480px;
+	overflow: auto;
+}
+
+.hb-workouts-table th,
+.hb-workouts-table td {
+	padding: 6px 16px 6px 0;
+}
+
+.hb-workouts-table .hb-workout-name {
+	max-width: 320px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
 .hb-footnote {
 	margin-top: 32px;
 	color: var(--hb-text-secondary);

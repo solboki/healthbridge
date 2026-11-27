@@ -8,8 +8,11 @@ use OCA\HealthBridge\Db\Connection;
 use OCA\HealthBridge\Db\ConnectionMapper;
 use OCA\HealthBridge\Db\Measure;
 use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Db\WorkoutMapper;
+use OCA\HealthBridge\Db\Workout;
 use OCA\HealthBridge\Model\FetchResult;
 use OCA\HealthBridge\Model\MeasurePoint;
+use OCA\HealthBridge\Model\WorkoutInfo;
 use OCA\HealthBridge\Model\TokenSet;
 use OCA\HealthBridge\Provider\Garmin\GarminProvider;
 use OCA\HealthBridge\Provider\ProviderException;
@@ -30,6 +33,7 @@ class SyncServiceTest extends TestCase {
 	private GarminProvider&MockObject $garmin;
 	private ConnectionMapper&MockObject $connections;
 	private MeasureMapper&MockObject $measures;
+	private WorkoutMapper&MockObject $workouts;
 	private LoggerInterface&MockObject $logger;
 	private SyncService $service;
 
@@ -43,6 +47,8 @@ class SyncServiceTest extends TestCase {
 		$this->connections->method('insert')->willReturnArgument(0);
 		$this->measures = $this->createMock(MeasureMapper::class);
 		$this->measures->method('transactional')->willReturnCallback(static fn (callable $fn) => $fn());
+		$this->workouts = $this->createMock(WorkoutMapper::class);
+		$this->workouts->method('insert')->willReturnArgument(0);
 		$this->logger = $this->createMock(LoggerInterface::class);
 
 		// Stand-in cipher: reversible and visibly different from the clear text.
@@ -57,6 +63,7 @@ class SyncServiceTest extends TestCase {
 			new ProviderRegistry($this->provider, $this->garmin),
 			$this->connections,
 			$this->measures,
+			$this->workouts,
 			new TokenVault($crypto),
 			$time,
 			$this->logger,
@@ -135,6 +142,37 @@ class SyncServiceTest extends TestCase {
 	 * 0.2.0 failed on the first day without intense activity: Nextcloud only
 	 * writes the fields it believes were changed.
 	 */
+	public function testWorkoutsAreAddedOnceAndRenamedWhenTheyChange(): void {
+		$connection = $this->connection(self::NOW + 3600);
+		$connection->setProvider('garmin');
+		$this->garmin->method('fetchMeasures')->willReturn(new FetchResult([], 1, null, [
+			new WorkoutInfo('workout:1', 'running', 'Tour du lac', 1000),
+			new WorkoutInfo('workout:1', 'running', 'Tour du lac', 1000),
+			new WorkoutInfo('workout:2', 'cycling', 'New name', 2000),
+			new WorkoutInfo('workout:3', 'yoga', null, 3000),
+		]));
+		$this->measures->method('indexForProvider')->willReturn([]);
+
+		$renamed = new Workout();
+		$renamed->setSport('cycling');
+		$renamed->setName('Old name');
+		$renamed->setStartedAt(2000);
+		$same = new Workout();
+		$same->setSport('yoga');
+		$same->setStartedAt(3000);
+		$this->workouts->expects(self::once())->method('findByExternalIds')
+			->with('alice', 'garmin', ['workout:1', 'workout:1', 'workout:2', 'workout:3'])
+			->willReturn(['workout:2' => $renamed, 'workout:3' => $same]);
+		$this->workouts->expects(self::once())->method('insert')
+			->with(self::callback(static fn (Workout $w): bool => $w->getUserId() === 'alice' && $w->getProvider() === 'garmin'
+				&& $w->getExternalId() === 'workout:1' && $w->getSport() === 'running' && $w->getName() === 'Tour du lac'
+				&& $w->getStartedAt() === 1000 && $w->getImportedAt() === self::NOW));
+		$this->workouts->expects(self::once())->method('update')
+			->with(self::callback(static fn (Workout $w): bool => $w === $renamed && $w->getName() === 'New name'));
+
+		$this->service->sync($connection);
+	}
+
 	public function testAValueOfZeroIsReallyWritten(): void {
 		$connection = $this->connection(self::NOW + 3600);
 		$this->provider->method('fetchMeasures')->willReturn(new FetchResult([
