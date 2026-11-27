@@ -18,8 +18,8 @@ const zero = math.valueAxis(0, 0, { fromZero: true })
 assert.ok(zero.min === 0 && zero.max > 0)
 assert.ok(math.valueAxis(0.1, 0.3, { count: 4 }).ticks.every((tick) => String(tick).length < 6))
 
-// Durations step by round amounts of time: here two hours.
-assert.deepEqual(math.valueAxis(18000, 30600, { fromZero: true, duration: true, count: 4 }).ticks, [0, 7200, 14400, 21600, 28800, 36000])
+// Durations step by round amounts of time: here three hours.
+assert.deepEqual(math.valueAxis(18000, 30600, { fromZero: true, duration: true, count: 4 }).ticks, [0, 10800, 21600, 32400])
 
 // Scale and nearest.
 const x = math.scale(0, 100, 50, 250)

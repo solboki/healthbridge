@@ -122,6 +122,7 @@ composer test      # tests unitaires
 composer lint      # syntaxe PHP
 composer analyse   # analyse statique
 node tests/js/chartmath.test.js   # calculs des graphiques
+node tests/js/charts.smoke.js     # page des graphiques dans un faux navigateur
 ```
 
 Le code et ses commentaires sont en anglais, comme le veut l'usage des applications Nextcloud. L'interface est traduite en français (`l10n/`).

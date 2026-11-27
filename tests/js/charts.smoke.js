@@ -1,0 +1,255 @@
+// Run with: node tests/js/charts.smoke.js
+// Runs the charts page against a small stand-in for the browser, to catch
+// errors that only show when the script really runs. It checks what is built,
+// not how it looks.
+'use strict'
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+
+class Node {
+	constructor(name) {
+		this.name = name
+		this.children = []
+		this.attributes = {}
+		this.dataset = {}
+		this.style = {}
+		this.listeners = {}
+		this.hidden = false
+		this.open = false
+		this.clientWidth = 420
+		this.text = ''
+		const node = this
+		this.classList = {
+			add: (c) => { if (!node.classes().includes(c)) { node.className = (node.className + ' ' + c).trim() } },
+			remove: (c) => { node.className = node.classes().filter((x) => x !== c).join(' ') },
+			toggle: (c, on) => (on ? node.classList.add(c) : node.classList.remove(c)),
+			contains: (c) => node.classes().includes(c),
+		}
+	}
+	get className() { return this.attributes.class || '' }
+	set className(value) { this.attributes.class = value }
+	classes() { return this.className.split(/\s+/).filter(Boolean) }
+	get textContent() { return this.text + this.children.map((child) => child.textContent).join(' ') }
+	set textContent(value) { this.children = []; this.text = String(value) }
+	appendChild(child) { this.children.push(child); return child }
+	setAttribute(key, value) {
+		this.attributes[key] = String(value)
+		if (key.startsWith('data-')) {
+			this.dataset[key.slice(5).replace(/-(\w)/g, (m, c) => c.toUpperCase())] = String(value)
+		}
+	}
+	getAttribute(key) { return key in this.attributes ? this.attributes[key] : null }
+	addEventListener(type, listener) { (this.listeners[type] = this.listeners[type] || []).push(listener) }
+	fire(type, event) { (this.listeners[type] || []).forEach((listener) => listener(Object.assign({ preventDefault() {} }, event))) }
+	getBoundingClientRect() { return { left: 0, top: 0 } }
+	all() { return this.children.flatMap((child) => [child, ...child.all()]) }
+	matches(selector) { return selector.startsWith('.') ? this.classes().includes(selector.slice(1)) : this.name === selector }
+	querySelectorAll(selector) { return this.all().filter((node) => node.matches(selector)) }
+	querySelector(selector) { return this.querySelectorAll(selector)[0] || null }
+}
+
+function page(response, saved) {
+	const root = new Node('div')
+	root.dataset.seriesUrl = '/apps/healthbridge/series'
+	const parts = {}
+	for (const name of ['hb-sections', 'hb-message', 'hb-empty']) {
+		parts[name] = root.appendChild(new Node('div'))
+		parts[name].className = name
+		parts[name].hidden = name !== 'hb-sections'
+	}
+	const buttons = [30, 90, 365, 0].map((days) => {
+		const button = root.appendChild(new Node('button'))
+		button.className = 'hb-period'
+		button.dataset.days = String(days)
+		return button
+	})
+	const strings = new Node('template')
+	strings.dataset = {
+		failed: 'FAILED', latest: 'Latest value, {date}', table: 'Show as a table', date: 'Date',
+		hoursMinutes: '{h} h {m} min', minutes: '{m} min', hours: '{h} h', weekOf: 'Week of {date}',
+		totalDay: 'per day', totalWeek: 'daily average, by week', totalMonth: 'daily average, by month',
+		readingWeek: 'weekly average', chartOf: 'Chart: {title}.',
+	}
+	const ready = []
+	const windowListeners = {}
+	const requests = []
+	const store = saved === undefined ? {} : { 'healthbridge.period': saved }
+	const window = {
+		localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v } },
+		addEventListener: (type, listener) => { windowListeners[type] = listener },
+		setTimeout: (callback) => { callback(); return 1 },
+		clearTimeout() {},
+		HealthBridge: { request: (method, url) => { requests.push(url); return response(url) } },
+	}
+	const document = {
+		documentElement: { dataset: { locale: 'fr_FR' }, lang: 'fr' },
+		addEventListener: (type, listener) => ready.push(listener),
+		getElementById: (id) => (id === 'healthbridge-charts' ? root : id === 'healthbridge-chart-strings' ? strings : null),
+		createElement: (name) => new Node(name),
+		createElementNS: (ns, name) => new Node(name),
+	}
+	const context = { window, document, navigator: { language: 'fr' }, Intl, console, globalThis: window }
+	for (const file of ['chartmath.js', 'charts.js']) {
+		vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../js', file), 'utf8'), context, { filename: file })
+	}
+	ready.forEach((listener) => listener())
+	return { root, parts, buttons, requests, store, resize: () => windowListeners.resize() }
+}
+
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+const DAY = 86400
+const to = Date.UTC(2026, 10, 27, 17) / 1000
+const from = to - 90 * DAY
+const serie = (provider, name, values, start, step) => {
+	const points = values.map((value, i) => [start + i * step, value])
+	return { name, provider, points, latest: points[points.length - 1] }
+}
+const data = {
+	from, to, days: 90, timezone: 'Europe/Paris',
+	sections: [
+		{ id: 'body', title: 'Corps', charts: [
+			{ id: 'weight', title: 'Poids', unit: 'kg', duration: false, total: false, bucket: null,
+				series: [serie('withings', 'Withings', [72.4, 72.1, 71.8, 71.9], from + DAY, 20 * DAY)] },
+		] },
+		{ id: 'heart', title: 'Cœur', charts: [
+			{ id: 'bp_systolic', title: 'Tension', unit: 'mmHg', duration: false, total: false, bucket: null,
+				series: [serie('withings', 'Systolique', [128, 124], from + DAY, 30 * DAY), serie('withings', 'Diastolique', [82, 79], from + DAY, 30 * DAY)] },
+			{ id: 'resting_heart_rate', title: 'Repos', unit: 'bpm', duration: false, total: false, bucket: null,
+				series: [serie('withings', 'Withings', [58], to - DAY, DAY), serie('garmin', 'Garmin', [55, 56, 54], to - 3 * DAY, DAY)] },
+		] },
+		{ id: 'activity', title: 'Activité', charts: [
+			{ id: 'steps', title: 'Pas', unit: 'pas', duration: false, total: true, bucket: 'week',
+				series: [serie('garmin', 'Garmin', [0, 8200, 11350, 6400], from + 4 * DAY, 7 * DAY)] },
+		] },
+		{ id: 'sleep', title: 'Sommeil', charts: [
+			{ id: 'sleep_duration', title: 'Sommeil', unit: 's', duration: true, total: true, bucket: 'week',
+				series: [serie('withings', 'Withings', [25320, 27000, 1500], from + 4 * DAY, 7 * DAY)] },
+		] },
+	],
+}
+
+;(async () => {
+	// Normal page.
+	let p = page(() => Promise.resolve(data))
+	await settle()
+	assert.deepEqual(p.requests, ['/apps/healthbridge/series?days=90'])
+	assert.equal(p.parts['hb-message'].hidden, true, 'no error message')
+	assert.equal(p.parts['hb-empty'].hidden, true)
+	assert.equal(p.buttons[1].getAttribute('aria-pressed'), 'true')
+	assert.equal(p.buttons[0].getAttribute('aria-pressed'), 'false')
+	assert.equal(p.parts['hb-sections'].classList.contains('hb-loading'), false)
+	const cards = p.root.querySelectorAll('.hb-card')
+	assert.equal(cards.length, 5)
+	cards.forEach((card) => {
+		const svg = card.querySelector('svg')
+		assert.ok(svg, 'a drawing in each card')
+		for (const node of [svg, ...svg.all()]) {
+			for (const [key, value] of Object.entries(node.attributes)) {
+				assert.ok(!/NaN|undefined|Infinity/.test(value), node.name + ' ' + key + '=' + value)
+			}
+			assert.ok(!/NaN|undefined|Invalid/.test(node.text), node.name + ': ' + node.text)
+		}
+		assert.ok(!/NaN|undefined|Invalid|\{\w+\}/.test(card.textContent), card.textContent)
+	})
+	const [weight, pressure, resting, steps, sleep] = cards
+	// Weight: one line, one dot, no legend, value with a French comma.
+	assert.equal(weight.querySelectorAll('.hb-line').length, 1)
+	assert.equal(weight.querySelectorAll('.hb-legend').length, 0)
+	assert.match(weight.querySelector('.hb-stat-value').textContent, /^71,9$/)
+	assert.ok(weight.querySelector('.hb-line').classList.contains('hb-stroke-1'))
+	// Blood pressure: two values from one source, told apart by colour.
+	assert.match(pressure.querySelector('.hb-stat-value').textContent, /^124 \/ 79$/)
+	assert.deepEqual(pressure.querySelectorAll('.hb-line').map((n) => n.classes()[1]), ['hb-stroke-1', 'hb-stroke-2'])
+	assert.equal(pressure.querySelector('.hb-legend').children.length, 2)
+	// Two sources: Withings blue, Garmin orange; a single point is a dot only.
+	assert.deepEqual(resting.querySelectorAll('.hb-dot').map((n) => n.classes()[1]), ['hb-fill-1', 'hb-fill-2'])
+	assert.equal(resting.querySelectorAll('.hb-line').length, 1)
+	// Columns: none for a zero; Garmin keeps its colour.
+	assert.equal(steps.querySelectorAll('.hb-bar').length, 3)
+	assert.ok(steps.querySelector('.hb-bar').classList.contains('hb-fill-2'))
+	assert.match(steps.querySelector('.hb-card-sub').textContent, /pas · daily average, by week/)
+	// Durations read as hours and minutes.
+	assert.match(sleep.querySelector('.hb-stat-value').textContent, /^25 min$/)
+	assert.ok(sleep.querySelectorAll('.hb-tick').some((n) => /^\d+ h$/.test(n.text)), 'hour labels')
+
+	// Hover, keyboard, leave.
+	for (const card of cards) {
+		const svg = card.querySelector('svg')
+		const tip = card.querySelector('.hb-tooltip')
+		assert.equal(tip.hidden, true)
+		svg.fire('pointermove', { clientX: 200 })
+		assert.equal(tip.hidden, false)
+		assert.ok(tip.children.length >= 2, 'a date and at least one value')
+		assert.ok(!/NaN|undefined|Invalid|\{\w+\}/.test(tip.textContent), tip.textContent)
+		svg.fire('pointerleave', {})
+		assert.equal(tip.hidden, true)
+		svg.fire('focus', {})
+		const first = tip.textContent
+		svg.fire('keydown', { key: 'ArrowLeft' })
+		assert.equal(tip.hidden, false)
+		if (card !== resting) {
+			assert.notEqual(tip.textContent, first, 'the arrow moves to another date')
+		}
+		svg.fire('keydown', { key: 'ArrowRight' })
+		svg.fire('keydown', { key: 'ArrowRight' })
+		assert.equal(tip.textContent, first)
+		svg.fire('keydown', { key: 'Escape' })
+		assert.equal(tip.hidden, true)
+		svg.fire('blur', {})
+	}
+	steps.querySelector('svg').fire('focus', {})
+	assert.equal(steps.querySelectorAll('.hb-bar-active').length, 1)
+	assert.match(steps.querySelector(".hb-tooltip").textContent, /Week of .*6\s400\spas/)
+	assert.match(sleep.querySelector('.hb-tooltip').textContent, /^$|./)
+
+	// Table view, built on first opening only.
+	const details = pressure.querySelector('details')
+	details.open = true
+	details.fire('toggle', {})
+	details.fire('toggle', {})
+	assert.equal(details.querySelectorAll('table').length, 1)
+	const rows = details.querySelector('tbody').children
+	assert.equal(rows.length, 2)
+	assert.match(rows[0].textContent, /124\smmHg 79\smmHg/)
+	const mixed = resting.querySelector('details')
+	mixed.open = true
+	mixed.fire('toggle', {})
+	assert.equal(mixed.querySelector('tbody').children.length, 3)
+
+	// Resize redraws without piling up drawings.
+	p.resize()
+	assert.equal(weight.querySelectorAll('svg').length, 1)
+
+	// Another period.
+	p.buttons[0].fire('click', {})
+	await settle()
+	assert.equal(p.requests[1], '/apps/healthbridge/series?days=30')
+	assert.equal(p.store['healthbridge.period'], '30')
+	assert.equal(p.buttons[0].getAttribute('aria-pressed'), 'true')
+	assert.equal(p.root.querySelectorAll('.hb-card').length, 5)
+
+	// Remembered period, including "everything".
+	p = page(() => Promise.resolve(data), '0')
+	await settle()
+	assert.deepEqual(p.requests, ['/apps/healthbridge/series?days=0'])
+	p = page(() => Promise.resolve(data), 'nonsense')
+	await settle()
+	assert.deepEqual(p.requests, ['/apps/healthbridge/series?days=90'])
+
+	// No data at all.
+	p = page(() => Promise.resolve({ from, to, days: 90, sections: [] }))
+	await settle()
+	assert.equal(p.parts['hb-empty'].hidden, false)
+	assert.equal(p.parts['hb-message'].hidden, true)
+
+	// Server error.
+	p = page(() => Promise.reject(new Error('HTTP 500')))
+	await settle()
+	assert.equal(p.parts['hb-message'].hidden, false)
+	assert.equal(p.parts['hb-message'].textContent, 'FAILED')
+	assert.equal(p.parts['hb-sections'].classList.contains('hb-loading'), false)
+
+	console.log('charts: smoke test passed')
+})().catch((error) => { console.error(error); process.exit(1) })

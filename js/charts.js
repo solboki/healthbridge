@@ -399,7 +399,9 @@ document.addEventListener('DOMContentLoaded', () => {
 			if (ticket === requested) {
 				render(data)
 			}
-		}).catch(() => {
+		}).catch((error) => {
+			// No measure in it: only the kind of failure, for whoever opens the console.
+			console.error('Health Bridge:', error)
 			if (ticket === requested) {
 				message.textContent = text.failed
 				message.hidden = false
