@@ -52,7 +52,65 @@ final class MeasureType {
 		self::VASCULAR_AGE => 'a',
 	];
 
+	/** @var array<string, string> type => English label, translated in the templates */
+	public const LABELS = [
+		self::WEIGHT => 'Weight',
+		self::HEIGHT => 'Height',
+		self::FAT_FREE_MASS => 'Fat-free mass',
+		self::FAT_RATIO => 'Body fat percentage',
+		self::FAT_MASS => 'Fat mass',
+		self::MUSCLE_MASS => 'Muscle mass',
+		self::BONE_MASS => 'Bone mass',
+		self::HYDRATION => 'Body water',
+		self::BP_SYSTOLIC => 'Systolic blood pressure',
+		self::BP_DIASTOLIC => 'Diastolic blood pressure',
+		self::HEART_RATE => 'Heart rate',
+		self::SPO2 => 'Blood oxygen (SpO2)',
+		self::TEMPERATURE => 'Temperature',
+		self::BODY_TEMPERATURE => 'Body temperature',
+		self::SKIN_TEMPERATURE => 'Skin temperature',
+		self::PULSE_WAVE_VELOCITY => 'Pulse wave velocity',
+		self::VO2_MAX => 'VO2 max',
+		self::VASCULAR_AGE => 'Vascular age',
+	];
+
+	/**
+	 * Units as people write them. The API and the exports keep UCUM codes.
+	 *
+	 * @var array<string, string> UCUM unit => English display unit, translated in the templates
+	 */
+	public const DISPLAY_UNITS = [
+		'mm[Hg]' => 'mmHg',
+		'/min' => 'bpm',
+		'Cel' => '°C',
+		'a' => 'years',
+	];
+
 	public static function isKnown(string $type): bool {
 		return isset(self::UNITS[$type]);
+	}
+
+	/** English label of a type; an unknown type is returned as is. */
+	public static function label(string $type): string {
+		return self::LABELS[$type] ?? $type;
+	}
+
+	/** English display form of a UCUM unit. */
+	public static function displayUnit(string $unit): string {
+		return self::DISPLAY_UNITS[$unit] ?? $unit;
+	}
+
+	/** At most two decimals, written the way the given locale writes numbers. */
+	public static function formatValue(float $value, string $locale): string {
+		if (class_exists(\NumberFormatter::class)) {
+			$formatter = new \NumberFormatter($locale, \NumberFormatter::DECIMAL);
+			$formatter->setAttribute(\NumberFormatter::MAX_FRACTION_DIGITS, 2);
+			$formatted = $formatter->format($value);
+			if (is_string($formatted)) {
+				return $formatted;
+			}
+		}
+		$plain = number_format($value, 2, '.', '');
+		return str_contains($plain, '.') ? rtrim(rtrim($plain, '0'), '.') : $plain;
 	}
 }

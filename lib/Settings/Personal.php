@@ -7,6 +7,7 @@ namespace OCA\HealthBridge\Settings;
 use OCA\HealthBridge\AppInfo\Application;
 use OCA\HealthBridge\Db\ConnectionMapper;
 use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Model\MeasureType;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IURLGenerator;
@@ -41,13 +42,21 @@ class Personal implements ISettings {
 			];
 		}
 
+		$summary = [];
+		foreach ($this->measures->summaryByType($userId) as $type => $row) {
+			$summary[] = $row + [
+				'label' => MeasureType::label($type),
+				'displayUnit' => MeasureType::displayUnit($row['unit']),
+			];
+		}
+
 		Util::addScript(Application::APP_ID, 'common');
 		Util::addScript(Application::APP_ID, 'personal');
 		Util::addStyle(Application::APP_ID, 'settings');
 
 		return new TemplateResponse(Application::APP_ID, 'personal', [
 			'providers' => $providers,
-			'counts' => $this->measures->countByType($userId),
+			'summary' => $summary,
 			'purgeUrl' => $this->urlGenerator->linkToRoute('healthbridge.connection.purge'),
 			'csvUrl' => $this->urlGenerator->linkToRoute('healthbridge.export.download', ['format' => 'csv']),
 			'jsonUrl' => $this->urlGenerator->linkToRoute('healthbridge.export.download', ['format' => 'json']),

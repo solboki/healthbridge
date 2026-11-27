@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Personal page: the table of stored measures now shows a translated label, the number of readings, the latest value with its unit, and the dates of the latest and first readings. It used to show internal type names and a bare count.
+
 ## 0.1.1
 
 - Fix: the OAuth controller class is now named OauthController, the name Nextcloud derives from the route.

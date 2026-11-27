@@ -40,13 +40,33 @@
 	<?php endforeach; ?>
 
 	<h3><?php p($l->t('Stored measures')); ?></h3>
-	<?php if (count($_['counts']) === 0): ?>
+	<?php if (count($_['summary']) === 0): ?>
 		<p><?php p($l->t('No measure yet.')); ?></p>
 	<?php else: ?>
-		<table class="healthbridge-counts">
-			<?php foreach ($_['counts'] as $type => $count): ?>
-				<tr><td><?php p($type); ?></td><td><?php p((string)$count); ?></td></tr>
-			<?php endforeach; ?>
+		<p class="settings-hint">
+			<?php p($l->t('One line per kind of measure. The values themselves are in the exports below.')); ?>
+		</p>
+		<table class="healthbridge-summary">
+			<thead>
+				<tr>
+					<th><?php p($l->t('Measure')); ?></th>
+					<th class="healthbridge-number"><?php p($l->t('Number of readings')); ?></th>
+					<th class="healthbridge-number"><?php p($l->t('Latest value')); ?></th>
+					<th><?php p($l->t('Latest reading')); ?></th>
+					<th><?php p($l->t('First reading')); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ($_['summary'] as $row): ?>
+					<tr>
+						<td><?php p($l->t($row['label'])); ?></td>
+						<td class="healthbridge-number"><?php p((string)$row['count']); ?></td>
+						<td class="healthbridge-number"><?php p(\OCA\HealthBridge\Model\MeasureType::formatValue($row['value'], $l->getLocaleCode()) . ' ' . $l->t($row['displayUnit'])); ?></td>
+						<td><?php p($l->l('date', $row['last'])); ?></td>
+						<td><?php p($l->l('date', $row['first'])); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
 		</table>
 	<?php endif; ?>
 

@@ -20,8 +20,20 @@
 	background-color: var(--color-background-dark);
 }
 
-.healthbridge-counts td {
-	padding: 2px 16px 2px 0;
+.healthbridge-summary th,
+.healthbridge-summary td {
+	padding: 4px 24px 4px 0;
+	text-align: start;
+}
+
+.healthbridge-summary th {
+	color: var(--color-text-maxcontrast);
+	font-weight: normal;
+}
+
+.healthbridge-summary .healthbridge-number {
+	text-align: end;
+	font-variant-numeric: tabular-nums;
 }
 
 .healthbridge code {

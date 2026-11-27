@@ -2,7 +2,7 @@
 
 Health Bridge est une application Nextcloud. Elle rapatrie chez vous les mesures de vos appareils de santé connectés, puis vous laisse les brancher sur les outils de votre choix.
 
-Cette version 0.1.1 est un squelette. Elle gère un seul fabricant, Withings. Elle a été vérifiée par des tests automatiques, mais pas encore installée sur une instance Nextcloud réelle. Ne lui confiez pas de données auxquelles vous tenez avant vos propres essais.
+Cette version 0.1.2 est un squelette. Elle gère un seul fabricant, Withings. Elle a été vérifiée par des tests automatiques, mais pas encore installée sur une instance Nextcloud réelle. Ne lui confiez pas de données auxquelles vous tenez avant vos propres essais.
 
 ## Le principe
 
