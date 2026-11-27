@@ -97,9 +97,7 @@ def make_handler(service: GarminService, secret: str) -> type[BaseHTTPRequestHan
                 if self.path == "/v1/login":
                     result = service.login(_text(body, "email", 320), _text(body, "password", 1024))
                 elif self.path == "/v1/login/code":
-                    if not isinstance(body.get("state"), dict):
-                        raise GatewayError("bad_request", "Missing or invalid field: state")
-                    result = service.complete_login(body["state"], _text(body, "code", 16).strip())
+                    result = service.complete_login(_text(body, "state", 48 * 1024), _text(body, "code", 16).strip())
                 elif self.path == "/v1/fetch":
                     result = service.fetch(_text(body, "tokens", 32 * 1024), _ranges(body))
                 else:

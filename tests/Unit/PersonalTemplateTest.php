@@ -79,6 +79,12 @@ class PersonalTemplateTest extends TestCase {
 		} finally {
 			$html = (string)ob_get_clean();
 		}
+		// A hidden field marked "required" stops the browser from sending the form:
+		// version 0.3.0 could not send the verification code because of that.
+		self::assertStringNotContainsString(' required', $html);
+		if (str_contains($html, 'healthbridge-signin')) {
+			self::assertStringContainsString('class="healthbridge-signin" novalidate', $html);
+		}
 		return (string)preg_replace('/\s+/', ' ', strip_tags($html));
 	}
 

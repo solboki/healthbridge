@@ -75,13 +75,13 @@ class GarminProvider implements ICredentialProvider {
 
 	public function login(#[SensitiveParameter] string $email, #[SensitiveParameter] string $password): LoginStep {
 		$answer = $this->call('POST', '/v1/login', ['email' => $email, 'password' => $password]);
-		if (($answer['status'] ?? null) === 'needs_code' && is_array($answer['state'] ?? null)) {
+		if (($answer['status'] ?? null) === 'needs_code' && is_string($answer['state'] ?? null) && $answer['state'] !== '') {
 			return new LoginStep(null, $answer['state']);
 		}
 		return new LoginStep($this->tokens($answer));
 	}
 
-	public function completeLogin(#[SensitiveParameter] array $pendingState, #[SensitiveParameter] string $code): TokenSet {
+	public function completeLogin(#[SensitiveParameter] string $pendingState, #[SensitiveParameter] string $code): TokenSet {
 		return $this->tokens($this->call('POST', '/v1/login/code', ['state' => $pendingState, 'code' => $code]));
 	}
 

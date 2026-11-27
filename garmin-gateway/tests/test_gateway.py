@@ -56,12 +56,14 @@ class FakeGarmin:
             self.loaded = tokenstore
             return None, None
         if FakeGarmin.needs_mfa:
-            return "needs_mfa", {"cookies": "abc"}
+            return "needs_mfa", {"cookies": "abc", "login_params": {}}
         return None, None
 
     def resume_login(self, state: Any, code: str) -> tuple[Any, Any]:
         if code != "123456":
             raise GarminConnectAuthenticationError("bad code")
+        if state["login_params"] != {}:  # an empty object must stay an object
+            raise ValueError("login_params must map strings to strings")
         self.calls.append(f"resume:{state['cookies']}")
         return None, None
 
@@ -149,7 +151,7 @@ class ServiceTest(unittest.TestCase):
     def test_login_in_two_steps(self) -> None:
         svc = service()
         first = svc.login("me@example.org", "pw")
-        self.assertEqual({"status": "needs_code", "state": {"cookies": "abc"}}, first)
+        self.assertEqual({"status": "needs_code", "state": '{"cookies": "abc", "login_params": {}}'}, first)
         self.assertTrue(FakeGarmin.instances[0].kwargs["return_on_mfa"])
 
         second = svc.complete_login(first["state"], "123456")
@@ -171,8 +173,12 @@ class ServiceTest(unittest.TestCase):
         self.assertNotIn("example.org", str(caught.exception))
 
         with self.assertRaises(GatewayError) as caught:
-            service().complete_login({"cookies": "abc"}, "000000")
+            service().complete_login('{"cookies": "abc", "login_params": {}}', "000000")
         self.assertEqual("auth_failed", caught.exception.code)
+        for broken in ("not json", "[]", '"text"'):
+            with self.assertRaises(GatewayError) as caught:
+                service().complete_login(broken, "123456")
+            self.assertEqual("bad_request", caught.exception.code)
 
     def test_fetch(self) -> None:
         svc = service()

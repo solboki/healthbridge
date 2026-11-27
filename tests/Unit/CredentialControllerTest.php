@@ -58,8 +58,8 @@ class CredentialControllerTest extends TestCase {
 		$controller = $this->controller();
 		$tokens = new TokenSet('SESSION', 'none', 4102444800);
 		$this->garmin->expects(self::once())->method('login')->with('me@example.org', 'hunter2')
-			->willReturn(new LoginStep(null, ['cookies' => 'abc']));
-		$this->garmin->expects(self::once())->method('completeLogin')->with(['cookies' => 'abc'], '123456')->willReturn($tokens);
+			->willReturn(new LoginStep(null, '{"cookies":"abc"}'));
+		$this->garmin->expects(self::once())->method('completeLogin')->with('{"cookies":"abc"}', '123456')->willReturn($tokens);
 		$this->sync->expects(self::once())->method('saveConnection')->with('alice', 'garmin', $tokens)->willReturn(new Connection());
 		$this->sync->expects(self::once())->method('sync');
 
@@ -71,7 +71,7 @@ class CredentialControllerTest extends TestCase {
 
 	public function testALateCodeIsRefused(): void {
 		$controller = $this->controller();
-		$this->garmin->method('login')->willReturn(new LoginStep(null, ['cookies' => 'abc']));
+		$this->garmin->method('login')->willReturn(new LoginStep(null, '{"cookies":"abc"}'));
 		$this->garmin->expects(self::never())->method('completeLogin');
 
 		$controller->login('garmin', 'me@example.org', 'hunter2');

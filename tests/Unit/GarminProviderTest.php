@@ -67,13 +67,13 @@ class GarminProviderTest extends TestCase {
 
 	public function testLoginInTwoSteps(): void {
 		$provider = $this->provider([
-			['status' => 'needs_code', 'state' => ['cookies' => 'abc']],
+			['status' => 'needs_code', 'state' => '{"cookies": "abc", "login_params": {}}'],
 			['status' => 'ok', 'tokens' => '{"di_token":"t"}'],
 		]);
 
 		$step = $provider->login('me@example.org', 'hunter2');
 		self::assertTrue($step->needsCode());
-		self::assertSame(['cookies' => 'abc'], $step->pendingState);
+		self::assertSame('{"cookies": "abc", "login_params": {}}', $step->pendingState);
 
 		$tokens = $provider->completeLogin($step->pendingState, '123456');
 		self::assertSame('{"di_token":"t"}', $tokens->accessToken);
@@ -85,7 +85,8 @@ class GarminProviderTest extends TestCase {
 		self::assertTrue($this->requests[0]['options']['nextcloud']['allow_local_address']);
 		self::assertSame(['email' => 'me@example.org', 'password' => 'hunter2'], $this->sent(0));
 		self::assertSame('http://healthbridge-garmin:8765/v1/login/code', $this->requests[1]['url']);
-		self::assertSame(['state' => ['cookies' => 'abc'], 'code' => '123456'], $this->sent(1));
+		// The pending state goes back exactly as it came: an empty object stays an object.
+		self::assertSame(['state' => '{"cookies": "abc", "login_params": {}}', 'code' => '123456'], $this->sent(1));
 	}
 
 	public function testLoginWithoutCode(): void {

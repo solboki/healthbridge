@@ -7,6 +7,7 @@ tokens, encrypted in its own database, and sends them with every request.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import time
 from typing import Any, Callable
@@ -62,13 +63,22 @@ class GarminService:
         except Exception as error:  # noqa: BLE001
             raise self._login_error(error) from None
         if status == "needs_mfa":
-            return {"status": "needs_code", "state": state}
+            # Handed over as text, not as an object: the caller must give it
+            # back unchanged, and a JSON round trip in another language can
+            # turn an empty object into an empty list.
+            return {"status": "needs_code", "state": json.dumps(state)}
         return {"status": "ok", "tokens": garmin.client.dumps()}
 
-    def complete_login(self, state: Any, code: str) -> dict[str, Any]:
+    def complete_login(self, state: str, code: str) -> dict[str, Any]:
+        try:
+            pending = json.loads(state)
+        except (TypeError, ValueError):
+            pending = None
+        if not isinstance(pending, dict):
+            raise GatewayError("bad_request", "Missing or invalid field: state")
         garmin = self._factory(return_on_mfa=True)
         try:
-            garmin.resume_login(state, code)
+            garmin.resume_login(pending, code)
         except Exception as error:  # noqa: BLE001
             raise self._login_error(error) from None
         return {"status": "ok", "tokens": garmin.client.dumps()}

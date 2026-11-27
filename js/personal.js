@@ -69,6 +69,10 @@ document.addEventListener('DOMContentLoaded', () => {
 				? { email: form.elements.email.value, password: form.elements.password.value }
 				: { code: form.elements.code.value }
 			const url = step === 'login' ? form.dataset.loginUrl : form.dataset.codeUrl
+			if (Object.values(body).some((value) => value.trim() === '')) {
+				say('refused')
+				return
+			}
 			buttons.forEach((button) => { button.disabled = true })
 			say('wait')
 			// The password leaves the page as soon as it is sent.

@@ -97,7 +97,7 @@ class CredentialController extends Controller {
 		$code = preg_replace('/\s+/', '', $code) ?? '';
 		if (!is_array($pending)
 			|| ($pending['provider'] ?? null) !== $provider
-			|| !is_array($pending['state'] ?? null)
+			|| !is_string($pending['state'] ?? null)
 			|| $this->time->getTime() - (int)($pending['time'] ?? 0) > self::PENDING_LIFETIME
 			|| $code === '') {
 			return new JSONResponse(['status' => 'expired']);

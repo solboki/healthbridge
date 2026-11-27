@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Fix: the verification code of a Garmin sign-in could not be sent. The browser refused to submit the form because of the hidden, emptied password field.
+- Fix: the pending sign-in now travels as opaque text between Health Bridge and the gateway (gateway 0.1.1 required). A JSON round trip through PHP could alter it.
+
 ## 0.3.0
 
 - Garmin, optional and unofficial: daily activity, sleep and weigh-ins, through a separate gateway (`garmin-gateway/`, version 0.1.0) that keeps nothing. Users sign in from the personal page with e-mail, password and a verification code when Garmin asks for one. The password is never stored; the session is stored encrypted. History is imported backwards, 14 days per run.

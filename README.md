@@ -2,7 +2,7 @@
 
 Health Bridge est une application Nextcloud. Elle rapatrie chez vous les mesures de vos appareils de santé connectés, puis vous laisse les brancher sur les outils de votre choix.
 
-Cette version 0.3.0 est une version de jeunesse. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, pesées). Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
+Cette version 0.3.1 est une version de jeunesse. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, pesées). Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
 
 ## Le principe
 

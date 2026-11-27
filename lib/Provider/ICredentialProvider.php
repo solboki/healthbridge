@@ -23,10 +23,10 @@ interface ICredentialProvider extends IProvider {
 	/**
 	 * Finish a login that asked for a verification code.
 	 *
-	 * @param array<string, mixed> $pendingState what login() returned in LoginStep
+	 * @param string $pendingState what login() returned in LoginStep, unchanged
 	 * @throws ProviderException
 	 */
-	public function completeLogin(#[SensitiveParameter] array $pendingState, #[SensitiveParameter] string $code): TokenSet;
+	public function completeLogin(#[SensitiveParameter] string $pendingState, #[SensitiveParameter] string $code): TokenSet;
 
 	/**
 	 * Check that the gateway answers and accepts the secret.

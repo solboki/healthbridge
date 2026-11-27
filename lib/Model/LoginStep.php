@@ -12,11 +12,12 @@ use SensitiveParameter;
  */
 final class LoginStep {
 	/**
-	 * @param ?array<string, mixed> $pendingState holds session cookies: treat it as a secret
+	 * @param ?string $pendingState opaque text to hand back unchanged with the code;
+	 *                              it holds session cookies: treat it as a secret
 	 */
 	public function __construct(
 		#[SensitiveParameter] public readonly ?TokenSet $tokens,
-		#[SensitiveParameter] public readonly ?array $pendingState = null,
+		#[SensitiveParameter] public readonly ?string $pendingState = null,
 	) {
 	}
 

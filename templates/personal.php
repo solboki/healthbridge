@@ -52,7 +52,8 @@
 			<?php endif; ?>
 
 			<?php if ($signIn): ?>
-				<form class="healthbridge-signin"
+				<?php // "novalidate": the browser would refuse to send the code while the hidden password field is empty. ?>
+				<form class="healthbridge-signin" novalidate
 					  data-login-url="<?php p($provider['loginUrl']); ?>"
 					  data-code-url="<?php p($provider['codeUrl']); ?>">
 					<p class="settings-hint">
@@ -61,11 +62,11 @@
 					<div class="healthbridge-signin-step" data-step="login">
 						<p>
 							<label for="hb-<?php p($provider['id']); ?>-email"><?php p($l->t('E-mail of your %s account', [$provider['name']])); ?></label><br>
-							<input type="email" id="hb-<?php p($provider['id']); ?>-email" name="email" autocomplete="off" required>
+							<input type="email" id="hb-<?php p($provider['id']); ?>-email" name="email" autocomplete="off">
 						</p>
 						<p>
 							<label for="hb-<?php p($provider['id']); ?>-password"><?php p($l->t('Password')); ?></label><br>
-							<input type="password" id="hb-<?php p($provider['id']); ?>-password" name="password" autocomplete="off" required>
+							<input type="password" id="hb-<?php p($provider['id']); ?>-password" name="password" autocomplete="off">
 						</p>
 						<button type="submit" class="primary"><?php p($l->t('Sign in')); ?></button>
 					</div>
