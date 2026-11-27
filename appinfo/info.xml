@@ -8,8 +8,9 @@
 
 - Your server talks directly to the manufacturer. No third-party relay.
 - Access tokens are stored encrypted.
+- Charts of your weight, heart, activity and sleep, over the period you choose.
 - Your data is yours: read-only API, CSV and JSON export, one-click deletion.]]></description>
-	<version>0.3.1</version>
+	<version>0.4.0</version>
 	<licence>agpl</licence>
 	<author>Boris Solodki</author>
 	<namespace>HealthBridge</namespace>
@@ -23,6 +24,13 @@
 	<background-jobs>
 		<job>OCA\HealthBridge\BackgroundJob\SyncJob</job>
 	</background-jobs>
+	<navigations>
+		<navigation>
+			<name>Health</name>
+			<route>healthbridge.page.index</route>
+			<icon>app.svg</icon>
+		</navigation>
+	</navigations>
 	<settings>
 		<admin>OCA\HealthBridge\Settings\Admin</admin>
 		<admin-section>OCA\HealthBridge\Settings\Section</admin-section>

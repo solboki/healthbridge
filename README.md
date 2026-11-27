@@ -2,7 +2,7 @@
 
 Health Bridge est une application Nextcloud. Elle rapatrie chez vous les mesures de vos appareils de santé connectés, puis vous laisse les brancher sur les outils de votre choix.
 
-Cette version 0.3.1 est une version de jeunesse. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, pesées). Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
+Cette version 0.4.0 est une version de jeunesse. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, pesées). Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
 
 ## Le principe
 
@@ -40,6 +40,17 @@ Garmin ne propose pas d'accès officiel aux particuliers. Health Bridge passe pa
 Une fois la passerelle lancée et déclarée dans l'administration, chaque utilisateur se connecte depuis ses Paramètres personnels avec l'e-mail et le mot de passe de son compte Garmin, puis un code de vérification si Garmin en envoie un.
 
 L'historique Garmin est importé progressivement : les jours récents d'abord, puis 14 jours de plus à chaque synchronisation.
+
+## Voir ses données
+
+L'entrée « Santé » du menu principal ouvre une page de graphiques : un graphique par sorte de mesure, rangés par thème (corps, cœur, activité, sommeil). Une rangée de boutons choisit la période : 30 jours, 90 jours, 1 an ou tout.
+
+- Les mesures ponctuelles (poids, tension…) sont des courbes.
+- Les totaux par jour (pas, sommeil…) sont des colonnes. Sur une longue période, ils deviennent des moyennes par semaine, puis par mois ; le sous-titre du graphique le précise.
+- Si deux fabricants fournissent la même mesure, chacun a sa courbe et garde toujours la même couleur.
+- Chaque graphique affiche sa dernière valeur. Le survol, ou les flèches du clavier, donne la valeur à une date. « Afficher en tableau » donne les mêmes chiffres en clair.
+
+La page ne lit que vos propres mesures et ne fait appel à aucun service extérieur.
 
 ## Lire ses données depuis un autre outil
 
@@ -110,6 +121,7 @@ composer install
 composer test      # tests unitaires
 composer lint      # syntaxe PHP
 composer analyse   # analyse statique
+node tests/js/chartmath.test.js   # calculs des graphiques
 ```
 
 Le code et ses commentaires sont en anglais, comme le veut l'usage des applications Nextcloud. L'interface est traduite en français (`l10n/`).

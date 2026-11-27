@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 return [
 	'routes' => [
+		// Charts page.
+		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
+		['name' => 'page#series', 'url' => '/series', 'verb' => 'GET'],
+
 		// OAuth2 dance with a provider.
 		['name' => 'oauth#connect', 'url' => '/oauth/{provider}/connect', 'verb' => 'GET'],
 		['name' => 'oauth#callback', 'url' => '/oauth/{provider}/callback', 'verb' => 'GET'],

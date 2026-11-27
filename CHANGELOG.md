@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- New page "Health" in the main menu: charts of every kind of measure, grouped as body, heart, activity and sleep, over 30 days, 90 days, 1 year or everything.
+- Readings (weight, blood pressure...) are drawn as lines; daily totals (steps, sleep...) as columns, averaged by week or by month over long periods. Two sources for the same measure are drawn as two lines, each source keeping its colour.
+- Each chart shows its latest value, a tooltip that follows the pointer or the arrow keys, and the same values as a table.
+- No dependency and no build step: plain SVG.
+
 ## 0.3.1
 
 - Fix: the verification code of a Garmin sign-in could not be sent. The browser refused to submit the form because of the hidden, emptied password field.

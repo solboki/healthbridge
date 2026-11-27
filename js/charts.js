@@ -1,0 +1,432 @@
+/* Health Bridge: charts page. Plain DOM and SVG, no dependency, no build step. */
+document.addEventListener('DOMContentLoaded', () => {
+	'use strict'
+
+	const root = document.getElementById('healthbridge-charts')
+	if (!root) {
+		return
+	}
+	const hb = window.HealthBridge
+	const math = window.HealthBridgeMath
+	const text = document.getElementById('healthbridge-chart-strings').dataset
+	const sections = root.querySelector('.hb-sections')
+	const message = root.querySelector('.hb-message')
+	const empty = root.querySelector('.hb-empty')
+	const SVG = 'http://www.w3.org/2000/svg'
+	const STORAGE_KEY = 'healthbridge.period'
+
+	// Colour follows the source, never its rank: a source keeps its colour
+	// whatever else is on the chart. Slots are defined in charts.css.
+	const PROVIDER_SLOTS = { withings: 1, garmin: 2 }
+	const OTHER_SLOT = 3
+
+	const locale = (document.documentElement.dataset.locale || document.documentElement.lang || navigator.language || 'en').replace('_', '-')
+	const safeFormat = (make, fallback) => {
+		try {
+			return make(locale)
+		} catch (error) {
+			return make(fallback)
+		}
+	}
+	const dayFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'short' }), 'en')
+	const fullDayFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'long', year: 'numeric' }), 'en')
+	const monthFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { month: 'short', year: '2-digit' }), 'en')
+	const fullMonthFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { month: 'long', year: 'numeric' }), 'en')
+	const yearFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { year: 'numeric' }), 'en')
+	const timeFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }), 'en')
+	const numberFormats = {}
+	const formatNumber = (value, digits) => {
+		if (!numberFormats[digits]) {
+			numberFormats[digits] = safeFormat((l) => new Intl.NumberFormat(l, { maximumFractionDigits: digits }), 'en')
+		}
+		return numberFormats[digits].format(value)
+	}
+
+	const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, key) => (key in values ? values[key] : match))
+
+	const el = (name, className, content) => {
+		const node = document.createElement(name)
+		if (className) {
+			node.className = className
+		}
+		if (content !== undefined) {
+			node.textContent = content
+		}
+		return node
+	}
+	const svg = (name, attributes) => {
+		const node = document.createElementNS(SVG, name)
+		Object.keys(attributes || {}).forEach((key) => node.setAttribute(key, attributes[key]))
+		return node
+	}
+
+	/** A value as people read it, without its unit. */
+	const formatValue = (chart, value) => {
+		if (chart.duration) {
+			const parts = math.hoursMinutes(value)
+			const minutes = String(parts.minutes).padStart(2, '0')
+			return parts.hours > 0
+				? fill(text.hoursMinutes, { h: parts.hours, m: minutes })
+				: fill(text.minutes, { m: parts.minutes })
+		}
+		const size = Math.abs(value)
+		return formatNumber(value, size < 10 ? 2 : size < 1000 ? 1 : 0)
+	}
+	const withUnit = (chart, value) => {
+		const formatted = formatValue(chart, value)
+		return chart.duration || !chart.unit ? formatted : formatted + ' ' + chart.unit
+	}
+	const formatTick = (chart, value, step) => {
+		if (chart.duration) {
+			return step >= 3600 && value % 3600 === 0
+				? fill(text.hours, { h: value / 3600 })
+				: formatValue(chart, value)
+		}
+		return formatNumber(value, step < 0.1 ? 2 : step < 1 ? 1 : 0)
+	}
+	/** The moment a point stands for: a time, a day, a week or a month. */
+	const formatMoment = (chart, time) => {
+		const date = new Date(time * 1000)
+		if (chart.bucket === 'month') {
+			return fullMonthFormat.format(date)
+		}
+		if (chart.bucket === 'week') {
+			return fill(text.weekOf, { date: fullDayFormat.format(new Date((time - 3 * 86400) * 1000)) })
+		}
+		return chart.total ? fullDayFormat.format(date) : timeFormat.format(date)
+	}
+
+	const slotOf = (chart, series, index) => {
+		// A chart that mixes two kinds of values (blood pressure) tells them
+		// apart by colour; every other chart tells the sources apart.
+		if (chart.byType) {
+			return index + 1
+		}
+		return PROVIDER_SLOTS[series.provider] || OTHER_SLOT
+	}
+
+	const subtitle = (chart) => {
+		const parts = []
+		if (chart.unit && !chart.duration) {
+			parts.push(chart.unit)
+		}
+		if (chart.total) {
+			parts.push(chart.bucket === 'month' ? text.totalMonth : chart.bucket === 'week' ? text.totalWeek : text.totalDay)
+		} else if (chart.bucket === 'week') {
+			parts.push(text.readingWeek)
+		}
+		return parts.join(' · ')
+	}
+
+	/** Draw one chart inside `plot`. Called again when the width changes. */
+	const draw = (chart, plot, period) => {
+		plot.textContent = ''
+		const width = Math.max(280, Math.floor(plot.clientWidth))
+		const height = 200
+		const margin = { top: 12, right: 16, bottom: 26, left: 48 }
+		const innerWidth = width - margin.left - margin.right
+		const innerHeight = height - margin.top - margin.bottom
+
+		const columns = chart.total && chart.series.length === 1
+		let low = Infinity
+		let high = -Infinity
+		const times = new Set()
+		chart.series.forEach((series) => series.points.forEach((point) => {
+			low = Math.min(low, point[1])
+			high = Math.max(high, point[1])
+			times.add(point[0])
+		}))
+		const sortedTimes = Array.from(times).sort((a, b) => a - b)
+		const axis = math.valueAxis(low, high, { fromZero: chart.total, duration: chart.duration, count: 4 })
+		const y = math.scale(axis.min, axis.max, margin.top + innerHeight, margin.top)
+		const x = math.scale(period.from, period.to, margin.left, margin.left + innerWidth)
+
+		const picture = svg('svg', {
+			class: 'hb-svg', width, height, viewBox: '0 0 ' + width + ' ' + height,
+			role: 'img', tabindex: '0', 'aria-label': fill(text.chartOf, { title: chart.title }),
+		})
+
+		// Grid and value labels.
+		axis.ticks.forEach((tick, index) => {
+			picture.appendChild(svg('line', {
+				class: index === 0 ? 'hb-baseline' : 'hb-gridline',
+				x1: margin.left, x2: margin.left + innerWidth, y1: y(tick), y2: y(tick),
+			}))
+			const label = svg('text', { class: 'hb-tick', x: margin.left - 8, y: y(tick), 'text-anchor': 'end', 'dominant-baseline': 'middle' })
+			label.textContent = formatTick(chart, tick, axis.step)
+			picture.appendChild(label)
+		})
+		// Date labels.
+		math.timeTicks(period.from, period.to, innerWidth < 420 ? 3 : 5).forEach((tick) => {
+			const position = x(tick.time)
+			if (position < margin.left + 12 || position > margin.left + innerWidth - 12) {
+				return
+			}
+			const label = svg('text', { class: 'hb-tick', x: position, y: height - 8, 'text-anchor': 'middle' })
+			const date = new Date(tick.time * 1000)
+			label.textContent = tick.kind === 'year' ? yearFormat.format(date) : tick.kind === 'month' ? monthFormat.format(date) : dayFormat.format(date)
+			picture.appendChild(label)
+		})
+
+		// Marks.
+		const baseline = y(axis.min)
+		chart.series.forEach((series, index) => {
+			const slot = slotOf(chart, series, index)
+			if (columns) {
+				const slotWidth = innerWidth * math.bucketSeconds(chart.bucket) / Math.max(1, period.to - period.from)
+				const barWidth = Math.max(1, Math.min(24, slotWidth - 2))
+				series.points.forEach((point) => {
+					const top = y(point[1])
+					const tall = baseline - top
+					if (tall <= 0) {
+						return
+					}
+					const left = x(point[0]) - barWidth / 2
+					const radius = Math.min(4, barWidth / 2, tall)
+					// Rounded at the data end, square on the baseline.
+					picture.appendChild(svg('path', {
+						class: 'hb-bar hb-fill-' + slot, 'data-time': point[0],
+						d: 'M' + left + ',' + baseline
+							+ ' V' + (top + radius)
+							+ ' Q' + left + ',' + top + ' ' + (left + radius) + ',' + top
+							+ ' H' + (left + barWidth - radius)
+							+ ' Q' + (left + barWidth) + ',' + top + ' ' + (left + barWidth) + ',' + (top + radius)
+							+ ' V' + baseline + ' Z',
+					}))
+				})
+				return
+			}
+			if (series.points.length > 1) {
+				picture.appendChild(svg('path', {
+					class: 'hb-line hb-stroke-' + slot,
+					d: series.points.map((point, i) => (i === 0 ? 'M' : 'L') + x(point[0]).toFixed(1) + ',' + y(point[1]).toFixed(1)).join(' '),
+				}))
+			}
+			// The last point carries a dot, with a ring in the colour of the page.
+			const last = series.points[series.points.length - 1]
+			picture.appendChild(svg('circle', { class: 'hb-dot hb-fill-' + slot, cx: x(last[0]), cy: y(last[1]), r: 4 }))
+		})
+
+		// Hover layer: a line that snaps to the nearest date, and one tooltip
+		// that lists every series at that date.
+		const crosshair = svg('line', { class: 'hb-crosshair', y1: margin.top, y2: margin.top + innerHeight, visibility: 'hidden' })
+		picture.appendChild(crosshair)
+		const tooltip = el('div', 'hb-tooltip')
+		tooltip.hidden = true
+		let current = -1
+
+		const show = (index) => {
+			if (index < 0 || index >= sortedTimes.length) {
+				return
+			}
+			current = index
+			const time = sortedTimes[index]
+			const position = x(time)
+			crosshair.setAttribute('x1', position)
+			crosshair.setAttribute('x2', position)
+			crosshair.setAttribute('visibility', 'visible')
+			picture.querySelectorAll('.hb-bar').forEach((bar) => {
+				bar.classList.toggle('hb-bar-active', Number(bar.getAttribute('data-time')) === time)
+			})
+
+			tooltip.textContent = ''
+			tooltip.appendChild(el('div', 'hb-tooltip-date', formatMoment(chart, time)))
+			chart.series.forEach((series, i) => {
+				const point = series.points.find((candidate) => candidate[0] === time)
+				if (!point) {
+					return
+				}
+				const row = el('div', 'hb-tooltip-row')
+				row.appendChild(el('span', 'hb-key hb-bg-' + slotOf(chart, series, i)))
+				row.appendChild(el('strong', '', withUnit(chart, point[1])))
+				if (chart.series.length > 1) {
+					row.appendChild(el('span', 'hb-tooltip-name', series.name))
+				}
+				tooltip.appendChild(row)
+			})
+			tooltip.hidden = false
+			const onRight = position < width / 2
+			tooltip.style.left = onRight ? (position + 12) + 'px' : ''
+			tooltip.style.right = onRight ? '' : (width - position + 12) + 'px'
+		}
+		const hide = () => {
+			current = -1
+			crosshair.setAttribute('visibility', 'hidden')
+			tooltip.hidden = true
+			picture.querySelectorAll('.hb-bar-active').forEach((bar) => bar.classList.remove('hb-bar-active'))
+		}
+
+		picture.addEventListener('pointermove', (event) => {
+			const box = picture.getBoundingClientRect()
+			const time = period.from + ((event.clientX - box.left - margin.left) / innerWidth) * (period.to - period.from)
+			show(math.nearest(sortedTimes, time))
+		})
+		picture.addEventListener('pointerleave', hide)
+		picture.addEventListener('focus', () => show(current >= 0 ? current : sortedTimes.length - 1))
+		picture.addEventListener('blur', hide)
+		picture.addEventListener('keydown', (event) => {
+			if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+				event.preventDefault()
+				const start = current >= 0 ? current : sortedTimes.length - 1
+				show(Math.max(0, Math.min(sortedTimes.length - 1, start + (event.key === 'ArrowLeft' ? -1 : 1))))
+			} else if (event.key === 'Escape') {
+				hide()
+			}
+		})
+
+		plot.appendChild(picture)
+		plot.appendChild(tooltip)
+	}
+
+	/** The same values as a table, for those who prefer reading numbers. */
+	const buildTable = (chart) => {
+		const table = el('table', 'hb-table')
+		const head = el('tr')
+		head.appendChild(el('th', '', text.date))
+		chart.series.forEach((series) => head.appendChild(el('th', 'hb-number', series.name)))
+		const thead = el('thead')
+		thead.appendChild(head)
+		table.appendChild(thead)
+
+		const rows = new Map()
+		chart.series.forEach((series, index) => series.points.forEach((point) => {
+			if (!rows.has(point[0])) {
+				rows.set(point[0], [])
+			}
+			rows.get(point[0])[index] = point[1]
+		}))
+		const body = el('tbody')
+		Array.from(rows.keys()).sort((a, b) => b - a).forEach((time) => {
+			const row = el('tr')
+			row.appendChild(el('td', '', formatMoment(chart, time)))
+			chart.series.forEach((series, index) => {
+				const value = rows.get(time)[index]
+				row.appendChild(el('td', 'hb-number', value === undefined ? '' : withUnit(chart, value)))
+			})
+			body.appendChild(row)
+		})
+		table.appendChild(body)
+		return table
+	}
+
+	const redraws = []
+
+	const buildCard = (chart, period) => {
+		// Blood pressure shows two kinds of values from one source.
+		chart.byType = new Set(chart.series.map((series) => series.provider)).size === 1 && chart.series.length > 1
+
+		const card = el('section', 'hb-card')
+		const head = el('div', 'hb-card-head')
+		head.appendChild(el('h4', 'hb-card-title', chart.title))
+		const note = subtitle(chart)
+		if (note) {
+			head.appendChild(el('p', 'hb-card-sub', note))
+		}
+		card.appendChild(head)
+
+		// Headline: the most recent value of each series.
+		const newest = chart.series.reduce((time, series) => Math.max(time, series.latest[0]), 0)
+		const stat = el('p', 'hb-stat')
+		const values = chart.series.filter((series) => chart.byType || series.latest[0] === newest)
+		stat.appendChild(el('strong', 'hb-stat-value', values.map((series) => formatValue(chart, series.latest[1])).join(' / ')))
+		if (chart.unit && !chart.duration) {
+			stat.appendChild(el('span', 'hb-stat-unit', chart.unit))
+		}
+		stat.appendChild(el('span', 'hb-stat-date', fill(text.latest, { date: fullDayFormat.format(new Date(newest * 1000)) })))
+		card.appendChild(stat)
+
+		// With one series the title already says what is drawn.
+		if (chart.series.length > 1) {
+			const legend = el('ul', 'hb-legend')
+			chart.series.forEach((series, index) => {
+				const item = el('li')
+				item.appendChild(el('span', 'hb-key hb-bg-' + slotOf(chart, series, index)))
+				item.appendChild(el('span', '', series.name))
+				legend.appendChild(item)
+			})
+			card.appendChild(legend)
+		}
+
+		const plot = el('div', 'hb-plot')
+		card.appendChild(plot)
+		redraws.push(() => draw(chart, plot, period))
+
+		const details = el('details', 'hb-details')
+		details.appendChild(el('summary', '', text.table))
+		details.addEventListener('toggle', () => {
+			if (details.open && !details.querySelector('table')) {
+				const scroller = el('div', 'hb-table-scroll')
+				scroller.appendChild(buildTable(chart))
+				details.appendChild(scroller)
+			}
+		})
+		card.appendChild(details)
+		return card
+	}
+
+	const render = (data) => {
+		redraws.length = 0
+		sections.textContent = ''
+		empty.hidden = data.sections.length > 0
+		const period = { from: data.from, to: data.to }
+		data.sections.forEach((section) => {
+			const block = el('section', 'hb-section')
+			block.appendChild(el('h3', 'hb-section-title', section.title))
+			const grid = el('div', 'hb-grid')
+			section.charts.forEach((chart) => grid.appendChild(buildCard(chart, period)))
+			block.appendChild(grid)
+			sections.appendChild(block)
+		})
+		// Cards must be in the page before they are measured and drawn.
+		redraws.forEach((redraw) => redraw())
+	}
+
+	const buttons = Array.from(root.querySelectorAll('.hb-period'))
+	let requested = 0
+
+	const load = (days) => {
+		buttons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.days) === days)))
+		try {
+			window.localStorage.setItem(STORAGE_KEY, String(days))
+		} catch (error) {
+			// Private browsing: the choice is simply not remembered.
+		}
+		const ticket = ++requested
+		message.hidden = true
+		// The previous charts stay in place, dimmed, until the new ones arrive.
+		sections.classList.add('hb-loading')
+		hb.request('GET', root.dataset.seriesUrl + '?days=' + encodeURIComponent(days)).then((data) => {
+			if (ticket === requested) {
+				render(data)
+			}
+		}).catch(() => {
+			if (ticket === requested) {
+				message.textContent = text.failed
+				message.hidden = false
+			}
+		}).finally(() => {
+			if (ticket === requested) {
+				sections.classList.remove('hb-loading')
+			}
+		})
+	}
+
+	buttons.forEach((button) => button.addEventListener('click', () => load(Number(button.dataset.days))))
+
+	let resizeTimer = 0
+	window.addEventListener('resize', () => {
+		window.clearTimeout(resizeTimer)
+		resizeTimer = window.setTimeout(() => redraws.forEach((redraw) => redraw()), 150)
+	})
+
+	let initial = 90
+	try {
+		const saved = window.localStorage.getItem(STORAGE_KEY)
+		if (saved !== null && buttons.some((button) => button.dataset.days === saved)) {
+			initial = Number(saved)
+		}
+	} catch (error) {
+		// Keep the default.
+	}
+	load(initial)
+})

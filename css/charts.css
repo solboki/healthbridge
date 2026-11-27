@@ -1,0 +1,310 @@
+/* Health Bridge: charts page.
+ *
+ * Surfaces and text use the theme of Nextcloud. Series colours are a fixed
+ * palette, one slot per source: blue, orange, aqua. Each slot has a step for
+ * light surfaces and a step for dark ones.
+ */
+.healthbridge-charts {
+	--hb-series-1: #257de0;
+	--hb-series-2: #f47230;
+	--hb-series-3: #00b894;
+	--hb-grid: #e7e7e7;
+	--hb-axis: #c2c2c2;
+	--hb-surface: var(--color-main-background, #ffffff);
+	--hb-text: var(--color-main-text, #191919);
+	--hb-text-secondary: var(--color-text-maxcontrast, #666666);
+
+	box-sizing: border-box;
+	max-width: 1400px;
+	margin: 0 auto;
+	padding: 16px 24px 48px;
+	color: var(--hb-text);
+}
+
+@media (prefers-color-scheme: dark) {
+	body[data-theme-default] .healthbridge-charts {
+		--hb-series-1: #338ced;
+		--hb-series-2: #e76624;
+		--hb-series-3: #00a888;
+		--hb-grid: #303030;
+		--hb-axis: #474747;
+	}
+}
+
+body[data-theme-dark] .healthbridge-charts,
+body[data-theme-dark-highcontrast] .healthbridge-charts {
+	--hb-series-1: #338ced;
+	--hb-series-2: #e76624;
+	--hb-series-3: #00a888;
+	--hb-grid: #303030;
+	--hb-axis: #474747;
+}
+
+.hb-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 24px;
+	margin-bottom: 8px;
+}
+
+.hb-header h2 {
+	margin: 0;
+}
+
+.hb-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.hb-period[aria-pressed="true"] {
+	background-color: var(--color-primary-element, #00679e);
+	border-color: var(--color-primary-element, #00679e);
+	color: var(--color-primary-element-text, #ffffff);
+}
+
+.hb-message,
+.hb-empty {
+	padding: 8px 12px;
+	border-radius: var(--border-radius, 4px);
+	background-color: var(--color-background-dark, #ededed);
+}
+
+.hb-empty a,
+.hb-footnote a {
+	text-decoration: underline;
+}
+
+.hb-sections {
+	transition: opacity 120ms;
+}
+
+.hb-sections.hb-loading {
+	opacity: 0.5;
+}
+
+.hb-section-title {
+	margin: 28px 0 12px;
+	font-size: 18px;
+	font-weight: 600;
+}
+
+.hb-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+	gap: 16px;
+}
+
+.hb-card {
+	min-width: 0;
+	padding: 16px;
+	border: 1px solid var(--color-border, #ededed);
+	border-radius: var(--border-radius-large, 8px);
+	background-color: var(--hb-surface);
+}
+
+.hb-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 10px;
+}
+
+.hb-card-title {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.hb-card-sub,
+.hb-stat-date,
+.hb-stat-unit {
+	margin: 0;
+	color: var(--hb-text-secondary);
+	font-size: 13px;
+}
+
+.hb-stat {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 6px;
+	margin: 6px 0 8px;
+}
+
+.hb-stat-value {
+	font-size: 26px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+.hb-stat-date {
+	margin-left: 6px;
+}
+
+.hb-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin: 0 0 4px;
+	padding: 0;
+	list-style: none;
+	font-size: 13px;
+}
+
+.hb-legend li,
+.hb-tooltip-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+/* A short stroke of the series colour, next to text that keeps the text colour. */
+.hb-key {
+	flex: none;
+	width: 14px;
+	height: 3px;
+	border-radius: 2px;
+}
+
+.hb-bg-1 { background-color: var(--hb-series-1); }
+.hb-bg-2 { background-color: var(--hb-series-2); }
+.hb-bg-3 { background-color: var(--hb-series-3); }
+.hb-fill-1 { fill: var(--hb-series-1); }
+.hb-fill-2 { fill: var(--hb-series-2); }
+.hb-fill-3 { fill: var(--hb-series-3); }
+.hb-stroke-1 { stroke: var(--hb-series-1); }
+.hb-stroke-2 { stroke: var(--hb-series-2); }
+.hb-stroke-3 { stroke: var(--hb-series-3); }
+
+.hb-plot {
+	position: relative;
+	width: 100%;
+}
+
+.hb-svg {
+	display: block;
+	max-width: 100%;
+	touch-action: pan-y;
+}
+
+.hb-svg:focus-visible {
+	outline: 2px solid var(--color-primary-element, #00679e);
+	outline-offset: 2px;
+}
+
+.hb-svg .hb-gridline {
+	stroke: var(--hb-grid);
+	stroke-width: 1;
+}
+
+.hb-svg .hb-baseline {
+	stroke: var(--hb-axis);
+	stroke-width: 1;
+}
+
+.hb-svg .hb-tick {
+	fill: var(--hb-text-secondary);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.hb-svg .hb-line {
+	fill: none;
+	stroke-width: 2;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+.hb-svg .hb-dot {
+	stroke: var(--hb-surface);
+	stroke-width: 2;
+}
+
+.hb-svg .hb-bar-active {
+	opacity: 0.7;
+}
+
+.hb-svg .hb-crosshair {
+	stroke: var(--hb-axis);
+	stroke-width: 1;
+	pointer-events: none;
+}
+
+.hb-tooltip {
+	position: absolute;
+	top: 8px;
+	z-index: 2;
+	max-width: 240px;
+	padding: 8px 10px;
+	border: 1px solid var(--color-border, #ededed);
+	border-radius: var(--border-radius, 4px);
+	background-color: var(--hb-surface);
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+	font-size: 13px;
+	pointer-events: none;
+}
+
+.hb-tooltip-date,
+.hb-tooltip-name {
+	color: var(--hb-text-secondary);
+}
+
+.hb-details {
+	margin-top: 8px;
+	font-size: 13px;
+}
+
+.hb-details summary {
+	color: var(--hb-text-secondary);
+	cursor: pointer;
+}
+
+.hb-table-scroll {
+	max-height: 280px;
+	margin-top: 8px;
+	overflow: auto;
+}
+
+.hb-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.hb-table th,
+.hb-table td {
+	padding: 4px 12px 4px 0;
+	border-bottom: 1px solid var(--color-border, #ededed);
+	text-align: start;
+	white-space: nowrap;
+}
+
+.hb-table th {
+	position: sticky;
+	top: 0;
+	background-color: var(--hb-surface);
+	color: var(--hb-text-secondary);
+	font-weight: normal;
+}
+
+.hb-table .hb-number {
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+
+.hb-footnote {
+	margin-top: 32px;
+	color: var(--hb-text-secondary);
+	font-size: 13px;
+}
+
+@media (max-width: 700px) {
+	.healthbridge-charts {
+		padding: 12px 16px 32px;
+	}
+
+	.hb-grid {
+		grid-template-columns: 1fr;
+	}
+}

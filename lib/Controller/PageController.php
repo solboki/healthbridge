@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\HealthBridge\Controller;
+
+use OCA\HealthBridge\AppInfo\Application;
+use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Model\MeasureType;
+use OCA\HealthBridge\Provider\ProviderRegistry;
+use OCA\HealthBridge\Service\SeriesBuilder;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\JSONResponse;
+use OCP\AppFramework\Http\TemplateResponse;
+use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\IDateTimeZone;
+use OCP\IL10N;
+use OCP\IRequest;
+use OCP\IURLGenerator;
+use OCP\Util;
+
+/**
+ * The charts page. It only ever shows the measures of the signed-in user.
+ */
+class PageController extends Controller {
+	/** Choices of the period filter, in days. 0 means "everything". */
+	public const PERIODS = [30, 90, 365, 0];
+
+	private const CHUNK = 5000;
+
+	/** Names of the two lines of the blood pressure chart. */
+	private const SHORT_NAMES = [
+		MeasureType::BP_SYSTOLIC => 'Systolic',
+		MeasureType::BP_DIASTOLIC => 'Diastolic',
+	];
+
+	public function __construct(
+		IRequest $request,
+		private ?string $userId,
+		private MeasureMapper $measures,
+		private ProviderRegistry $registry,
+		private ITimeFactory $time,
+		private IDateTimeZone $timeZone,
+		private IL10N $l10n,
+		private IURLGenerator $urlGenerator,
+	) {
+		parent::__construct(Application::APP_ID, $request);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function index(): TemplateResponse {
+		Util::addScript(Application::APP_ID, 'common');
+		Util::addScript(Application::APP_ID, 'chartmath');
+		Util::addScript(Application::APP_ID, 'charts');
+		Util::addStyle(Application::APP_ID, 'charts');
+
+		return new TemplateResponse(Application::APP_ID, 'main', [
+			'seriesUrl' => $this->urlGenerator->linkToRoute('healthbridge.page.series'),
+			'settingsUrl' => $this->urlGenerator->linkToRoute('settings.PersonalSettings.index', ['section' => Application::APP_ID]),
+			'periods' => self::PERIODS,
+		]);
+	}
+
+	/**
+	 * Everything the page draws for one period. Read-only; kept behind the
+	 * CSRF check so that no other site can read it on behalf of the user.
+	 */
+	#[NoAdminRequired]
+	public function series(int $days = 90): JSONResponse {
+		if ($this->userId === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		return new JSONResponse($this->data($this->userId, in_array($days, self::PERIODS, true) ? $days : 90));
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function data(string $userId, int $days): array {
+		$now = $this->time->getTime();
+		$zone = $this->timeZone->getTimeZone();
+		$from = $days > 0
+			? $now - $days * 86400
+			: ($this->measures->oldest($userId) ?? $now - 30 * 86400);
+
+		$builder = new SeriesBuilder($from, $now, $zone);
+		for ($offset = 0; ; $offset += self::CHUNK) {
+			$rows = $this->measures->findForUser($userId, null, $from, $now, self::CHUNK, $offset);
+			foreach ($rows as $row) {
+				$builder->add($row->getType(), $row->getProvider(), (float)$row->getValue(), (int)$row->getMeasuredAt());
+			}
+			if (count($rows) < self::CHUNK) {
+				break;
+			}
+		}
+
+		$sections = [];
+		foreach ($builder->build() as $section) {
+			$charts = [];
+			foreach ($section['charts'] as $chart) {
+				$charts[] = $this->describe($chart);
+			}
+			$sections[] = [
+				'id' => $section['section'],
+				'title' => $this->l10n->t(MeasureType::SECTION_TITLES[$section['section']]),
+				'charts' => $charts,
+			];
+		}
+		return [
+			'from' => $from,
+			'to' => $now,
+			'days' => $days,
+			'timezone' => $zone->getName(),
+			'sections' => $sections,
+		];
+	}
+
+	/**
+	 * Add what people read: titles, units and series names, translated.
+	 *
+	 * @param array<string, mixed> $chart
+	 * @return array<string, mixed>
+	 */
+	private function describe(array $chart): array {
+		$combined = count($chart['types']) > 1;
+		$providers = array_unique(array_column($chart['series'], 'provider'));
+		$unit = MeasureType::displayUnit($chart['id'], $chart['unit']);
+
+		$series = [];
+		foreach ($chart['series'] as $one) {
+			$source = $this->registry->get($one['provider'])?->getName() ?? $one['provider'];
+			// Name a series by what tells it apart from the others on the chart.
+			$parts = [];
+			if ($combined) {
+				$parts[] = $this->l10n->t(self::SHORT_NAMES[$one['type']] ?? MeasureType::label($one['type']));
+			}
+			if (count($providers) > 1 || !$combined) {
+				$parts[] = $source;
+			}
+			$series[] = [
+				'name' => implode(' · ', $parts),
+				'provider' => $one['provider'],
+				'points' => $one['points'],
+				'latest' => $one['latest'],
+			];
+		}
+		return [
+			'id' => $chart['id'],
+			'title' => $combined ? $this->l10n->t('Blood pressure') : $this->l10n->t(MeasureType::label($chart['id'])),
+			// Only a short list of units may go through the translator: it reads "%" as a placeholder.
+			'unit' => in_array($unit, MeasureType::TRANSLATED_UNITS, true) ? $this->l10n->t($unit) : $unit,
+			'duration' => $chart['unit'] === 's',
+			'total' => $chart['total'],
+			'bucket' => $chart['bucket'],
+			'series' => $series,
+		];
+	}
+}

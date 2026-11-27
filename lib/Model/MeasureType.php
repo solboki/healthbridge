@@ -157,6 +157,54 @@ final class MeasureType {
 	];
 
 	/**
+	 * How the types are grouped on the charts page, in display order.
+	 *
+	 * @var array<string, list<string>> section => types
+	 */
+	public const SECTIONS = [
+		'body' => [
+			self::WEIGHT, self::FAT_RATIO, self::FAT_MASS, self::FAT_FREE_MASS, self::MUSCLE_MASS,
+			self::BONE_MASS, self::HYDRATION, self::HEIGHT, self::TEMPERATURE, self::BODY_TEMPERATURE,
+			self::SKIN_TEMPERATURE,
+		],
+		'heart' => [
+			self::BP_SYSTOLIC, self::BP_DIASTOLIC, self::RESTING_HEART_RATE, self::HEART_RATE,
+			self::HEART_RATE_DAY_AVG, self::HEART_RATE_DAY_MIN, self::HEART_RATE_DAY_MAX, self::SPO2,
+			self::PULSE_WAVE_VELOCITY, self::VASCULAR_AGE, self::VO2_MAX,
+		],
+		'activity' => [
+			self::STEPS, self::DISTANCE, self::FLOORS_CLIMBED, self::ACTIVE_CALORIES, self::TOTAL_CALORIES,
+			self::ACTIVITY_LIGHT_DURATION, self::ACTIVITY_MODERATE_DURATION, self::ACTIVITY_INTENSE_DURATION,
+		],
+		'sleep' => [
+			self::SLEEP_DURATION, self::SLEEP_SCORE, self::SLEEP_TIME_IN_BED, self::SLEEP_DEEP_DURATION,
+			self::SLEEP_LIGHT_DURATION, self::SLEEP_REM_DURATION, self::SLEEP_AWAKE_DURATION, self::SLEEP_LATENCY,
+			self::SLEEP_WAKEUPS, self::SNORING_DURATION, self::HEART_RATE_SLEEP_AVG, self::HEART_RATE_SLEEP_MIN,
+			self::HEART_RATE_SLEEP_MAX, self::RESPIRATORY_RATE_SLEEP_AVG,
+		],
+	];
+
+	/** @var array<string, string> section => English title, translated by the caller */
+	public const SECTION_TITLES = [
+		'body' => 'Body',
+		'heart' => 'Heart',
+		'activity' => 'Activity',
+		'sleep' => 'Sleep',
+	];
+
+	/**
+	 * Totals of a day or of a night. On a chart they are columns, and over a
+	 * long period they are averaged per week or per month. The other types
+	 * are readings and are drawn as a line.
+	 */
+	public const TOTALS = [
+		self::STEPS, self::DISTANCE, self::FLOORS_CLIMBED, self::ACTIVE_CALORIES, self::TOTAL_CALORIES,
+		self::ACTIVITY_LIGHT_DURATION, self::ACTIVITY_MODERATE_DURATION, self::ACTIVITY_INTENSE_DURATION,
+		self::SLEEP_DURATION, self::SLEEP_TIME_IN_BED, self::SLEEP_DEEP_DURATION, self::SLEEP_LIGHT_DURATION,
+		self::SLEEP_REM_DURATION, self::SLEEP_AWAKE_DURATION, self::SLEEP_WAKEUPS, self::SNORING_DURATION,
+	];
+
+	/**
 	 * Units as people write them. The API and the exports keep UCUM codes.
 	 * A unit that is not listed is shown as is ("kg", "%", "m/s").
 	 *

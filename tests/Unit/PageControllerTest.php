@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\HealthBridge\Tests\Unit;
+
+use DateTimeZone;
+use OCA\HealthBridge\Controller\PageController;
+use OCA\HealthBridge\Db\Measure;
+use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Provider\Garmin\GarminProvider;
+use OCA\HealthBridge\Provider\ProviderRegistry;
+use OCA\HealthBridge\Provider\Withings\WithingsProvider;
+use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\IDateTimeZone;
+use OCP\IL10N;
+use OCP\IRequest;
+use OCP\IURLGenerator;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../template_functions.php';
+
+class PageControllerTest extends TestCase {
+	/** 27 November 2026, 17:00 UTC. */
+	private const NOW = 1795798800;
+
+	private MeasureMapper&MockObject $measures;
+	private IL10N&MockObject $l10n;
+
+	private function controller(?string $userId = 'alice'): PageController {
+		$this->measures = $this->createMock(MeasureMapper::class);
+		$withings = $this->createMock(WithingsProvider::class);
+		$withings->method('getId')->willReturn('withings');
+		$withings->method('getName')->willReturn('Withings');
+		$garmin = $this->createMock(GarminProvider::class);
+		$garmin->method('getId')->willReturn('garmin');
+		$garmin->method('getName')->willReturn('Garmin');
+		$time = $this->createMock(ITimeFactory::class);
+		$time->method('getTime')->willReturn(self::NOW);
+		$zone = $this->createMock(IDateTimeZone::class);
+		$zone->method('getTimeZone')->willReturn(new DateTimeZone('Europe/Paris'));
+
+		$french = json_decode((string)file_get_contents(__DIR__ . '/../../l10n/fr.json'), true)['translations'];
+		$this->l10n = $this->createMock(IL10N::class);
+		// Like Nextcloud: placeholders are filled, so a stray "%" would fail here too.
+		$this->l10n->method('t')->willReturnCallback(
+			static fn (string $text, array $parameters = []): string => vsprintf($french[$text] ?? $text, $parameters),
+		);
+
+		return new PageController(
+			$this->createMock(IRequest::class), $userId, $this->measures, new ProviderRegistry($withings, $garmin),
+			$time, $zone, $this->l10n, $this->createMock(IURLGenerator::class),
+		);
+	}
+
+	private function measure(string $type, string $provider, float $value, int $at): Measure {
+		$measure = new Measure();
+		$measure->setType($type);
+		$measure->setProvider($provider);
+		$measure->setValue($value);
+		$measure->setMeasuredAt($at);
+		return $measure;
+	}
+
+	public function testSeriesOnlyReadsTheSignedInUserAndNamesThingsInFrench(): void {
+		$controller = $this->controller();
+		$this->measures->expects(self::once())->method('findForUser')
+			->with('alice', null, self::NOW - 90 * 86400, self::NOW, 5000, 0)
+			->willReturn([
+				$this->measure('fat_ratio', 'withings', 18.5, self::NOW - 86400),
+				$this->measure('bp_systolic', 'withings', 128.0, self::NOW - 86400),
+				$this->measure('bp_diastolic', 'withings', 82.0, self::NOW - 86400),
+				$this->measure('steps', 'withings', 8000.0, self::NOW - 86400),
+				$this->measure('steps', 'garmin', 8400.0, self::NOW - 86400),
+				$this->measure('sleep_duration', 'garmin', 25200.0, self::NOW - 3600),
+				$this->measure('respiratory_rate_sleep_avg', 'garmin', 14.0, self::NOW - 3600),
+			]);
+
+		$data = $controller->series(90)->getData();
+
+		self::assertSame(90, $data['days']);
+		self::assertSame('Europe/Paris', $data['timezone']);
+		self::assertSame(['Corps', 'Cœur', 'Activité', 'Sommeil'], array_column($data['sections'], 'title'));
+		$charts = [];
+		foreach ($data['sections'] as $section) {
+			foreach ($section['charts'] as $chart) {
+				$charts[$chart['id']] = $chart;
+			}
+		}
+		// The unit "%" must never go through the translator.
+		self::assertSame('Taux de masse grasse', $charts['fat_ratio']['title']);
+		self::assertSame('%', $charts['fat_ratio']['unit']);
+		self::assertSame(['Withings'], array_column($charts['fat_ratio']['series'], 'name'));
+
+		self::assertSame('Tension artérielle', $charts['bp_systolic']['title']);
+		self::assertSame('mmHg', $charts['bp_systolic']['unit']);
+		self::assertSame(['Systolique', 'Diastolique'], array_column($charts['bp_systolic']['series'], 'name'));
+
+		self::assertSame('pas', $charts['steps']['unit']);
+		self::assertTrue($charts['steps']['total']);
+		self::assertSame('week', $charts['steps']['bucket']);
+		self::assertSame(['Garmin', 'Withings'], array_column($charts['steps']['series'], 'name'));
+
+		self::assertTrue($charts['sleep_duration']['duration']);
+		self::assertSame('respirations/min', $charts['respiratory_rate_sleep_avg']['unit']);
+		self::assertStringNotContainsString('alice', json_encode($data));
+	}
+
+	public function testEverythingStartsAtTheOldestMeasure(): void {
+		$controller = $this->controller();
+		$this->measures->method('oldest')->with('alice')->willReturn(1551600000);
+		$this->measures->expects(self::once())->method('findForUser')
+			->with('alice', null, 1551600000, self::NOW, 5000, 0)->willReturn([]);
+
+		$data = $controller->series(0)->getData();
+		self::assertSame(1551600000, $data['from']);
+		self::assertSame([], $data['sections']);
+	}
+
+	public function testAnUnknownPeriodFallsBackToNinetyDays(): void {
+		$controller = $this->controller();
+		$this->measures->method('findForUser')->willReturn([]);
+		self::assertSame(90, $controller->series(12345)->getData()['days']);
+	}
+
+	public function testLargeHistoriesAreReadInChunks(): void {
+		$controller = $this->controller();
+		$full = array_fill(0, 5000, $this->measure('steps', 'withings', 1.0, self::NOW - 86400));
+		$this->measures->expects(self::exactly(2))->method('findForUser')->willReturnOnConsecutiveCalls($full, []);
+		self::assertCount(1, $controller->series(30)->getData()['sections']);
+	}
+
+	public function testNobodySignedIn(): void {
+		self::assertSame(401, $this->controller(null)->series(90)->getStatus());
+	}
+
+	public function testThePageTemplateRenders(): void {
+		$this->controller();
+		$l = $this->l10n;
+		$_ = ['seriesUrl' => '/apps/healthbridge/series', 'settingsUrl' => '/settings/user/healthbridge', 'periods' => PageController::PERIODS];
+		ob_start();
+		try {
+			include __DIR__ . '/../../templates/main.php';
+		} finally {
+			$html = (string)ob_get_clean();
+		}
+
+		self::assertStringContainsString('data-series-url="/apps/healthbridge/series"', $html);
+		foreach (['30 jours', '90 jours', '1 an', 'Tout'] as $label) {
+			self::assertStringContainsString($label, $html);
+		}
+		// Placeholders reach the script as braces, ready to be filled in.
+		self::assertStringContainsString('data-hours-minutes="{h} h {m} min"', $html);
+		self::assertStringContainsString('data-week-of="Semaine du {date}"', $html);
+		self::assertStringContainsString('data-latest="Dernière valeur, {date}"', $html);
+		// Every text the script looks up is provided by the page.
+		$script = (string)file_get_contents(__DIR__ . '/../../js/charts.js');
+		preg_match_all('/\btext\.([a-zA-Z]+)/', $script, $used);
+		foreach (array_unique($used[1]) as $key) {
+			$attribute = 'data-' . strtolower((string)preg_replace('/([A-Z])/', '-$1', $key)) . '="';
+			self::assertStringContainsString($attribute, $html, 'Missing text for the script: ' . $key);
+		}
+	}
+}

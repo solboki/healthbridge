@@ -180,6 +180,18 @@ class MeasureMapper extends QBMapper {
 		return $found[0] ?? null;
 	}
 
+	/** Time of the oldest measure of the user, or null when there is none. */
+	public function oldest(string $userId): ?int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->min('measured_at'))
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		$result = $qb->executeQuery();
+		$value = $result->fetchOne();
+		$result->closeCursor();
+		return is_numeric($value) ? (int)$value : null;
+	}
+
 	public function deleteForUser(string $userId, ?string $provider = null): int {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->getTableName())
