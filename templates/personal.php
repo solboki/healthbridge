@@ -11,12 +11,17 @@
 
 	<h3><?php p($l->t('Sources')); ?></h3>
 	<?php foreach ($_['providers'] as $provider): ?>
+		<?php $signIn = $provider['signInHere'] && $provider['configured'] && (!$provider['connected'] || $provider['status'] === 'reconnect'); ?>
 		<div class="healthbridge-provider"
 			 data-sync-url="<?php p($provider['syncUrl']); ?>"
 			 data-disconnect-url="<?php p($provider['disconnectUrl']); ?>">
 			<strong><?php p($provider['name']); ?></strong>
 			<?php if (!$provider['configured']): ?>
 				<span class="healthbridge-state"><?php p($l->t('Not set up yet. Ask your administrator.')); ?></span>
+			<?php elseif ($signIn): ?>
+				<span class="healthbridge-state">
+					<?php p($provider['connected'] ? $l->t('The session ended. Please sign in again.') : $l->t('Not connected.')); ?>
+				</span>
 			<?php elseif (!$provider['connected']): ?>
 				<a class="button primary" href="<?php p($provider['connectUrl']); ?>"><?php p($l->t('Connect')); ?></a>
 			<?php else: ?>
@@ -41,6 +46,37 @@
 						<a class="button" href="<?php p($provider['connectUrl']); ?>"><?php p($l->t('Authorize')); ?></a>
 					</p>
 				<?php endif; ?>
+			<?php endif; ?>
+			<?php if ($provider['signInHere'] && $provider['connected'] && $provider['status'] === 'reconnect'): ?>
+				<button class="healthbridge-disconnect"><?php p($l->t('Disconnect')); ?></button>
+			<?php endif; ?>
+
+			<?php if ($signIn): ?>
+				<form class="healthbridge-signin"
+					  data-login-url="<?php p($provider['loginUrl']); ?>"
+					  data-code-url="<?php p($provider['codeUrl']); ?>">
+					<p class="settings-hint">
+						<?php p($l->t('%s offers no official access for individuals. Health Bridge signs in the way the app of the manufacturer does, with your e-mail and your password. They are used once and never stored; only the session is kept, encrypted. This access is unofficial: it may stop working without notice.', [$provider['name']])); ?>
+					</p>
+					<div class="healthbridge-signin-step" data-step="login">
+						<p>
+							<label for="hb-<?php p($provider['id']); ?>-email"><?php p($l->t('E-mail of your %s account', [$provider['name']])); ?></label><br>
+							<input type="email" id="hb-<?php p($provider['id']); ?>-email" name="email" autocomplete="off" required>
+						</p>
+						<p>
+							<label for="hb-<?php p($provider['id']); ?>-password"><?php p($l->t('Password')); ?></label><br>
+							<input type="password" id="hb-<?php p($provider['id']); ?>-password" name="password" autocomplete="off" required>
+						</p>
+						<button type="submit" class="primary"><?php p($l->t('Sign in')); ?></button>
+					</div>
+					<div class="healthbridge-signin-step" data-step="code" hidden>
+						<p>
+							<label for="hb-<?php p($provider['id']); ?>-code"><?php p($l->t('Verification code received by e-mail or text message')); ?></label><br>
+							<input type="text" id="hb-<?php p($provider['id']); ?>-code" name="code" inputmode="numeric" autocomplete="one-time-code">
+						</p>
+						<button type="submit" class="primary"><?php p($l->t('Confirm')); ?></button>
+					</div>
+				</form>
 			<?php endif; ?>
 		</div>
 	<?php endforeach; ?>
@@ -112,5 +148,12 @@
 			  data-failed="<?php p($l->t('The operation failed.')); ?>"
 			  data-disconnect="<?php p($l->t('Disconnect this source? Measures already imported are kept.')); ?>"
 			  data-connected="<?php p($l->t('Source connected.')); ?>"
-			  data-refused="<?php p($l->t('The connection was not completed.')); ?>"></template>
+			  data-refused="<?php p($l->t('The connection was not completed.')); ?>"
+			  data-signin-wait="<?php p($l->t('Signing in. This can take a minute or two, please do not reload the page.')); ?>"
+			  data-signin-needs_code="<?php p($l->t('A verification code was sent to you. Enter it below.')); ?>"
+			  data-signin-refused="<?php p($l->t('The e-mail, the password or the code was refused.')); ?>"
+			  data-signin-blocked="<?php p($l->t('The manufacturer is blocking sign-ins for now. Wait a few hours before trying again.')); ?>"
+			  data-signin-expired="<?php p($l->t('The code came too late. Please start again.')); ?>"
+			  data-signin-not_configured="<?php p($l->t('The gateway is not set up or does not answer. Ask your administrator.')); ?>"
+			  data-signin-error="<?php p($l->t('Sign-in failed.')); ?>"></template>
 </div>

@@ -16,9 +16,10 @@ document.addEventListener('DOMContentLoaded', () => {
 			hb.request('PUT', form.dataset.url, {
 				clientId: form.elements.clientId.value,
 				clientSecret: secret.value,
-			}).then(() => {
+			}).then((answer) => {
 				secret.value = ''
-				hb.show(root, text.done)
+				const gateway = { ok: text.gatewayOk, refused: text.gatewayRefused, unreachable: text.gatewayUnreachable }
+				hb.show(root, gateway[answer.gateway] || text.done)
 			}).catch(() => hb.show(root, text.failed))
 		})
 	})

@@ -44,6 +44,57 @@ document.addEventListener('DOMContentLoaded', () => {
 		})
 	})
 
+	// Sign-in with e-mail and password, then a verification code if asked.
+	root.querySelectorAll('.healthbridge-signin').forEach((form) => {
+		const steps = {
+			login: form.querySelector('[data-step="login"]'),
+			code: form.querySelector('[data-step="code"]'),
+		}
+		let step = 'login'
+		const say = (key) => hb.show(root, text['signin' + key.charAt(0).toUpperCase() + key.slice(1)] || text.signinError)
+		const goTo = (name) => {
+			step = name
+			steps.login.hidden = name !== 'login'
+			steps.code.hidden = name !== 'code'
+			if (name === 'code') {
+				form.elements.code.value = ''
+				form.elements.code.focus()
+			}
+		}
+
+		form.addEventListener('submit', (event) => {
+			event.preventDefault()
+			const buttons = form.querySelectorAll('button')
+			const body = step === 'login'
+				? { email: form.elements.email.value, password: form.elements.password.value }
+				: { code: form.elements.code.value }
+			const url = step === 'login' ? form.dataset.loginUrl : form.dataset.codeUrl
+			buttons.forEach((button) => { button.disabled = true })
+			say('wait')
+			// The password leaves the page as soon as it is sent.
+			form.elements.password.value = ''
+
+			hb.request('POST', url, body).then((answer) => {
+				if (answer.status === 'connected') {
+					window.location.assign(window.location.pathname + '?healthbridge=connected')
+					return
+				}
+				buttons.forEach((button) => { button.disabled = false })
+				if (answer.status === 'needs_code') {
+					goTo('code')
+				} else if (step === 'code') {
+					// A pending sign-in can only be answered once.
+					goTo('login')
+				}
+				say(answer.status)
+			}).catch(() => {
+				buttons.forEach((button) => { button.disabled = false })
+				goTo('login')
+				say('error')
+			})
+		})
+	})
+
 	const purge = root.querySelector('.healthbridge-purge')
 	if (purge) {
 		purge.addEventListener('click', () => {

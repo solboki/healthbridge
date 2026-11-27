@@ -8,7 +8,7 @@ use OCA\HealthBridge\Model\FetchResult;
 use OCA\HealthBridge\Model\MeasurePoint;
 use OCA\HealthBridge\Model\MeasureType;
 use OCA\HealthBridge\Model\TokenSet;
-use OCA\HealthBridge\Provider\IProvider;
+use OCA\HealthBridge\Provider\IOAuthProvider;
 use OCA\HealthBridge\Provider\ProviderException;
 use OCA\HealthBridge\Service\ProviderConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -22,7 +22,7 @@ use Throwable;
  * Reference: https://developer.withings.com/api-reference
  * The instance talks to Withings directly, over HTTPS only.
  */
-class WithingsProvider implements IProvider {
+class WithingsProvider implements IOAuthProvider {
 	public const ID = 'withings';
 
 	private const AUTHORIZE_URL = 'https://account.withings.com/oauth2_user/authorize2';

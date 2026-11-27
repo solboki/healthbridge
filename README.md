@@ -2,7 +2,7 @@
 
 Health Bridge est une application Nextcloud. Elle rapatrie chez vous les mesures de vos appareils de santé connectés, puis vous laisse les brancher sur les outils de votre choix.
 
-Cette version 0.2.1 est une version de jeunesse. Elle gère un seul fabricant, Withings : mesures ponctuelles (poids, tension, température…), activité quotidienne et sommeil. Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
+Cette version 0.3.0 est une version de jeunesse. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, pesées). Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
 
 ## Le principe
 
@@ -33,6 +33,14 @@ Si vous vous étiez connecté avec une version antérieure à la 0.2.0, la page 
 
 Point à vérifier lors de votre premier essai : Withings peut exiger que l'adresse de retour soit en HTTPS et joignable depuis Internet. La documentation publique ne le précise pas.
 
+## Configuration de Garmin (facultatif)
+
+Garmin ne propose pas d'accès officiel aux particuliers. Health Bridge passe par une petite passerelle à part, à installer à côté de Nextcloud. Son installation, ses limites et ses risques sont décrits dans `garmin-gateway/README.md`. Lisez-les avant de l'activer : l'accès n'est pas officiel, il demande votre mot de passe Garmin à la connexion, et il peut cesser de fonctionner sans préavis.
+
+Une fois la passerelle lancée et déclarée dans l'administration, chaque utilisateur se connecte depuis ses Paramètres personnels avec l'e-mail et le mot de passe de son compte Garmin, puis un code de vérification si Garmin en envoie un.
+
+L'historique Garmin est importé progressivement : les jours récents d'abord, puis 14 jours de plus à chaque synchronisation.
+
 ## Lire ses données depuis un autre outil
 
 L'API est en lecture seule. Elle ne renvoie que les mesures du compte qui s'authentifie.
@@ -58,7 +66,8 @@ L'export complet en CSV ou en JSON se fait depuis la page des paramètres person
 - L'activité est un total par jour (`steps`, `distance`, `active_calories`…). Il porte la date du jour, à midi heure locale. Le total du jour en cours grossit au fil des synchronisations.
 - Le sommeil est une valeur par nuit ou par sieste (`sleep_duration`, `sleep_deep_duration`, `sleep_score`…). Elle porte l'heure du réveil. L'heure du coucher se retrouve en retirant `sleep_time_in_bed`.
 - Les durées sont en secondes (`s`). Les unités suivent UCUM ; les grandeurs sans unité physique sont notées entre accolades : `{steps}`, `{floors}`, `{count}`, `{score}`.
-- `floors_climbed` est un nombre d'étages, pas un dénivelé en mètres : c'est ce que fournit Withings.
+- `floors_climbed` est un nombre d'étages, pas un dénivelé en mètres : c'est ce que fournissent Withings et Garmin.
+- Chaque mesure porte son fabricant (`provider`). Si vous portez une montre Withings et une montre Garmin, les pas du jour existent deux fois : à vous de choisir la source dans vos analyses.
 
 ## Ce qui est protégé, et ce qui ne l'est pas
 
@@ -66,7 +75,8 @@ Ce qui est en place :
 
 - Les échanges avec Withings passent uniquement en HTTPS.
 - L'application ne demande à Withings que deux droits de lecture : les mesures (`user.metrics`), l'activité et le sommeil (`user.activity`).
-- Les jetons d'accès sont chiffrés en base avec le secret de l'instance. Le secret client l'est aussi.
+- Les jetons d'accès sont chiffrés en base avec le secret de l'instance. Le secret client l'est aussi, ainsi que la session Garmin.
+- Le mot de passe Garmin n'est jamais enregistré : il traverse le serveur une fois, à la connexion.
 - Aucun jeton, aucun secret et aucune mesure n'est écrit dans les journaux.
 - Chaque requête sur les mesures est limitée à un seul utilisateur. Il n'existe aucune lecture transversale.
 - La suppression d'un compte Nextcloud supprime ses jetons et ses mesures.
@@ -85,13 +95,13 @@ Les limites à connaître :
 - Journal des accès consultable par l'utilisateur.
 - Révocation de l'autorisation côté Withings à la déconnexion (demande une requête signée).
 - Séances de sport Withings et détail du sommeil minute par minute.
-- Connecteur Garmin, isolé dans un module séparé, car Garmin n'offre pas d'API ouverte aux particuliers.
+- Garmin : stress, « Body Battery », variabilité cardiaque, séances de sport. Emballage de la passerelle en application externe Nextcloud (ExApp).
 - Export FHIR.
 - Envoi facultatif des mesures vers l'application Nextcloud Health (version 3), qui offre déjà journal, statistiques et tableau de bord.
 
 ## Ajouter un fabricant
 
-Écrivez une classe qui implémente `lib/Provider/IProvider.php`, puis déclarez-la dans `lib/Provider/ProviderRegistry.php`. Le reste (stockage, synchronisation, API, export) est commun.
+Écrivez une classe qui implémente `lib/Provider/IOAuthProvider.php` (le fabricant offre une API ouverte, comme Withings) ou `lib/Provider/ICredentialProvider.php` (connexion par e-mail et mot de passe à travers une passerelle, comme Garmin), puis déclarez-la dans `lib/Provider/ProviderRegistry.php`. Le reste (stockage, synchronisation, API, export) est commun.
 
 ## Développement
 

@@ -1,0 +1,3 @@
+# Versions checked together on 27 November 2026.
+garminconnect==0.3.20
+curl_cffi==0.17.0

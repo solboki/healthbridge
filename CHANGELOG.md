@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Garmin, optional and unofficial: daily activity, sleep and weigh-ins, through a separate gateway (`garmin-gateway/`, version 0.1.0) that keeps nothing. Users sign in from the personal page with e-mail, password and a verification code when Garmin asks for one. The password is never stored; the session is stored encrypted. History is imported backwards, 14 days per run.
+- New measure type `resting_heart_rate`.
+- Provider contract: `IProvider` is split into `IOAuthProvider` and `ICredentialProvider`; a provider may hand back a renewed session while fetching.
+
 ## 0.2.1
 
 - Fix: a measure worth exactly 0 (a day without intense activity, a night without snoring) made the whole import fail with a database error.

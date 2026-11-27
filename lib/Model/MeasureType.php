@@ -42,6 +42,7 @@ final class MeasureType {
 	public const HEART_RATE_DAY_AVG = 'heart_rate_day_avg';
 	public const HEART_RATE_DAY_MIN = 'heart_rate_day_min';
 	public const HEART_RATE_DAY_MAX = 'heart_rate_day_max';
+	public const RESTING_HEART_RATE = 'resting_heart_rate';
 
 	// Sleep. One value per sleep period, stamped at its end (wake-up time).
 	public const SLEEP_DURATION = 'sleep_duration';
@@ -90,6 +91,7 @@ final class MeasureType {
 		self::HEART_RATE_DAY_AVG => '/min',
 		self::HEART_RATE_DAY_MIN => '/min',
 		self::HEART_RATE_DAY_MAX => '/min',
+		self::RESTING_HEART_RATE => '/min',
 		self::SLEEP_DURATION => 's',
 		self::SLEEP_TIME_IN_BED => 's',
 		self::SLEEP_LIGHT_DURATION => 's',
@@ -137,6 +139,7 @@ final class MeasureType {
 		self::HEART_RATE_DAY_AVG => 'Average heart rate (day)',
 		self::HEART_RATE_DAY_MIN => 'Lowest heart rate (day)',
 		self::HEART_RATE_DAY_MAX => 'Highest heart rate (day)',
+		self::RESTING_HEART_RATE => 'Resting heart rate',
 		self::SLEEP_DURATION => 'Sleep duration',
 		self::SLEEP_TIME_IN_BED => 'Time in bed',
 		self::SLEEP_LIGHT_DURATION => 'Light sleep',

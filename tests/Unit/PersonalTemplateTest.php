@@ -7,6 +7,7 @@ namespace OCA\HealthBridge\Tests\Unit;
 use OCA\HealthBridge\Db\ConnectionMapper;
 use OCA\HealthBridge\Db\MeasureMapper;
 use OCA\HealthBridge\Model\MeasureType;
+use OCA\HealthBridge\Provider\Garmin\GarminProvider;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Provider\Withings\WithingsProvider;
 use OCA\HealthBridge\Settings\Personal;
@@ -22,7 +23,7 @@ require_once __DIR__ . '/../template_functions.php';
  * Version 0.1.2 broke this page and no test noticed.
  */
 class PersonalTemplateTest extends TestCase {
-	private function render(string $scopes): string {
+	private function render(string $scopes, bool $garminConfigured = false, ?string $garminStatus = null): string {
 		$summary = [];
 		foreach (MeasureType::UNITS as $type => $unit) {
 			$summary[$type] = ['count' => 3, 'first' => 1700000000, 'last' => 1795600000, 'value' => 25320.0, 'unit' => $unit];
@@ -36,7 +37,15 @@ class PersonalTemplateTest extends TestCase {
 		$connection->setLastStatus('ok');
 		$connection->setLastSync(1795600000);
 		$connections = $this->createMock(ConnectionMapper::class);
-		$connections->method('findForUser')->willReturn($connection);
+		$garminConnection = null;
+		if ($garminStatus !== null) {
+			$garminConnection = new \OCA\HealthBridge\Db\Connection();
+			$garminConnection->setLastStatus($garminStatus);
+			$garminConnection->setLastSync(1795600000);
+		}
+		$connections->method('findForUser')->willReturnCallback(
+			static fn (string $user, string $id) => $id === 'withings' ? $connection : $garminConnection,
+		);
 
 		$provider = $this->createMock(WithingsProvider::class);
 		$provider->method('getId')->willReturn('withings');
@@ -44,11 +53,17 @@ class PersonalTemplateTest extends TestCase {
 		$provider->method('isConfigured')->willReturn(true);
 		$provider->method('getScopes')->willReturn(['user.metrics', 'user.activity']);
 
+		$garmin = $this->createMock(GarminProvider::class);
+		$garmin->method('getId')->willReturn('garmin');
+		$garmin->method('getName')->willReturn('Garmin');
+		$garmin->method('isConfigured')->willReturn($garminConfigured);
+		$garmin->method('getScopes')->willReturn([]);
+
 		$urls = $this->createMock(IURLGenerator::class);
 		$urls->method('linkToRoute')->willReturn('/some/url');
 		$urls->method('getAbsoluteURL')->willReturn('https://cloud.example/api');
 
-		$_ = (new Personal('alice', new ProviderRegistry($provider), $connections, $measures, $urls))->parameters();
+		$_ = (new Personal('alice', new ProviderRegistry($provider, $garmin), $connections, $measures, $urls))->parameters();
 
 		$french = json_decode((string)file_get_contents(__DIR__ . '/../../l10n/fr.json'), true)['translations'];
 		$l = $this->createMock(IL10N::class);
@@ -86,6 +101,28 @@ class PersonalTemplateTest extends TestCase {
 		// Body measures come first, sleep last, as in the vocabulary.
 		self::assertLessThan(strpos($text, 'Durée de sommeil'), strpos($text, 'Poids'));
 		self::assertStringNotContainsString('Autoriser', $text);
+	}
+
+	public function testGarminShowsASignInFormOnlyWhenItMakesSense(): void {
+		$notSetUp = $this->render('user.metrics,user.activity');
+		self::assertStringContainsString('Garmin Pas encore configuré', $notSetUp);
+		self::assertStringNotContainsString('Se connecter', $notSetUp);
+
+		$ready = $this->render('user.metrics,user.activity', true);
+		self::assertStringContainsString('Garmin Non connecté.', $ready);
+		self::assertStringContainsString('Garmin ne propose pas d&#039;accès officiel', $ready);
+		self::assertStringContainsString('E-mail de votre compte Garmin', $ready);
+		self::assertStringContainsString('Se connecter', $ready);
+
+		$connected = $this->render('user.metrics,user.activity', true, 'ok');
+		self::assertStringNotContainsString('Se connecter', $connected);
+		self::assertSame(2, substr_count($connected, 'Synchroniser maintenant'));
+
+		$ended = $this->render('user.metrics,user.activity', true, 'reconnect');
+		self::assertStringContainsString('La session a pris fin', $ended);
+		self::assertStringContainsString('Se connecter', $ended);
+		self::assertSame(1, substr_count($ended, 'Synchroniser maintenant'));
+		self::assertSame(2, substr_count($ended, 'Déconnecter'));
 	}
 
 	public function testOlderConnectionIsInvitedToAuthorizeActivityAndSleep(): void {

@@ -16,6 +16,7 @@ use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\Exception as DbException;
 use Psr\Log\LoggerInterface;
+use SensitiveParameter;
 use Throwable;
 
 class SyncService {
@@ -74,6 +75,7 @@ class SyncService {
 			$result = $provider->fetchMeasures(
 				$accessToken, $connection->getSyncCursor(), self::scopeList($connection->getScopes()),
 			);
+			$this->keepRotatedTokens($connection, $result->rotatedTokens, $accessToken);
 			$changed = $this->measures->transactional(fn (): int => $this->store($connection, $result->points));
 			$connection->setSyncCursor($result->cursor);
 			$connection->setLastSync($this->time->getTime());
@@ -81,6 +83,7 @@ class SyncService {
 			$this->connections->update($connection);
 			return $changed;
 		} catch (ProviderException $e) {
+			$this->keepRotatedTokens($connection, $e->rotatedTokens, null);
 			$this->recordFailure($connection, $e);
 			throw $e;
 		} catch (Throwable $e) {
@@ -90,6 +93,22 @@ class SyncService {
 			$wrapped = new ProviderException('Synchronization failed (' . $detail . ')', ProviderException::UNEXPECTED);
 			$this->recordFailure($connection, $wrapped);
 			throw $wrapped;
+		}
+	}
+
+	/**
+	 * A provider that renews the session while fetching hands the new one
+	 * back. Save it at once: losing it would force the user to sign in again.
+	 */
+	private function keepRotatedTokens(Connection $connection, ?TokenSet $tokens, #[SensitiveParameter] ?string $current): void {
+		if ($tokens === null || $tokens->accessToken === $current) {
+			return;
+		}
+		try {
+			$this->vault->store($connection, $tokens);
+			$this->connections->update($connection);
+		} catch (Throwable) {
+			// The fetch itself is reported by the caller.
 		}
 	}
 

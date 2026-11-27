@@ -46,6 +46,16 @@
 	max-width: 100%;
 }
 
+.healthbridge-signin {
+	flex-basis: 100%;
+	max-width: 640px;
+}
+
+.healthbridge-signin input {
+	width: 320px;
+	max-width: 100%;
+}
+
 .healthbridge-more {
 	flex-basis: 100%;
 	margin: 0;

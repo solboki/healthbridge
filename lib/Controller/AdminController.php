@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OCA\HealthBridge\Controller;
 
 use OCA\HealthBridge\AppInfo\Application;
+use OCA\HealthBridge\Provider\ICredentialProvider;
+use OCA\HealthBridge\Provider\ProviderException;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Service\ProviderConfig;
 use OCP\AppFramework\Controller;
@@ -30,13 +32,24 @@ class AdminController extends Controller {
 	 * An empty secret keeps the stored one: the page never receives it back.
 	 */
 	public function save(string $provider, string $clientId = '', #[SensitiveParameter] string $clientSecret = ''): JSONResponse {
-		if ($this->registry->get($provider) === null) {
+		$impl = $this->registry->get($provider);
+		if ($impl === null) {
 			return new JSONResponse([], Http::STATUS_NOT_FOUND);
 		}
 		$this->config->setClientId($provider, $clientId);
 		if ($clientSecret !== '') {
 			$this->config->setClientSecret($provider, $clientSecret);
 		}
-		return new JSONResponse(['status' => 'ok']);
+		$answer = ['status' => 'ok'];
+		if ($impl instanceof ICredentialProvider) {
+			// Tell the administrator at once whether the gateway answers.
+			try {
+				$answer['gateway'] = 'ok';
+				$answer['gatewayVersion'] = $impl->checkGateway();
+			} catch (ProviderException $e) {
+				$answer['gateway'] = $e->getCode() === ProviderException::NOT_CONFIGURED ? 'refused' : 'unreachable';
+			}
+		}
+		return new JSONResponse($answer);
 	}
 }

@@ -11,6 +11,7 @@ use OCA\HealthBridge\Db\MeasureMapper;
 use OCA\HealthBridge\Model\FetchResult;
 use OCA\HealthBridge\Model\MeasurePoint;
 use OCA\HealthBridge\Model\TokenSet;
+use OCA\HealthBridge\Provider\Garmin\GarminProvider;
 use OCA\HealthBridge\Provider\ProviderException;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Provider\Withings\WithingsProvider;
@@ -26,6 +27,7 @@ class SyncServiceTest extends TestCase {
 	private const NOW = 2_000_000;
 
 	private WithingsProvider&MockObject $provider;
+	private GarminProvider&MockObject $garmin;
 	private ConnectionMapper&MockObject $connections;
 	private MeasureMapper&MockObject $measures;
 	private LoggerInterface&MockObject $logger;
@@ -34,6 +36,8 @@ class SyncServiceTest extends TestCase {
 	protected function setUp(): void {
 		$this->provider = $this->createMock(WithingsProvider::class);
 		$this->provider->method('getId')->willReturn('withings');
+		$this->garmin = $this->createMock(GarminProvider::class);
+		$this->garmin->method('getId')->willReturn('garmin');
 		$this->connections = $this->createMock(ConnectionMapper::class);
 		$this->connections->method('update')->willReturnArgument(0);
 		$this->connections->method('insert')->willReturnArgument(0);
@@ -50,7 +54,7 @@ class SyncServiceTest extends TestCase {
 		$time->method('getTime')->willReturn(self::NOW);
 
 		$this->service = new SyncService(
-			new ProviderRegistry($this->provider),
+			new ProviderRegistry($this->provider, $this->garmin),
 			$this->connections,
 			$this->measures,
 			new TokenVault($crypto),
@@ -147,6 +151,36 @@ class SyncServiceTest extends TestCase {
 			->willReturnArgument(0);
 
 		self::assertSame(1, $this->service->sync($connection));
+	}
+
+	public function testASessionRenewedWhileFetchingIsSavedEvenWhenTheFetchFails(): void {
+		$connection = $this->connection(self::NOW + 3600);
+		$connection->setProvider('garmin');
+
+		$this->garmin->expects(self::exactly(2))->method('fetchMeasures')->willReturnCallback(
+			static function (string $token) {
+				if ($token === 'old-access') {
+					return new FetchResult([], 7, new TokenSet('session-2', 'none', 4102444800));
+				}
+				$failure = new ProviderException('Garmin: too many requests', ProviderException::RATE_LIMITED);
+				$failure->rotatedTokens = new TokenSet('session-3', 'none', 4102444800);
+				throw $failure;
+			},
+		);
+		$this->measures->method('indexForProvider')->willReturn([]);
+
+		$this->service->sync($connection);
+		self::assertSame('enc(session-2)', $connection->getAccessToken());
+		self::assertSame(7, $connection->getSyncCursor());
+
+		try {
+			$this->service->sync($connection);
+			self::fail('An exception was expected');
+		} catch (ProviderException) {
+			self::assertSame('enc(session-3)', $connection->getAccessToken());
+			self::assertSame('rate_limited', $connection->getLastStatus());
+			self::assertSame(7, $connection->getSyncCursor());
+		}
 	}
 
 	public function testNewRightsRestartTheImportFromTheBeginning(): void {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\HealthBridge\Controller;
 
 use OCA\HealthBridge\AppInfo\Application;
+use OCA\HealthBridge\Provider\IOAuthProvider;
 use OCA\HealthBridge\Provider\ProviderException;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Service\SyncService;
@@ -49,7 +50,7 @@ class OauthController extends Controller {
 	#[UseSession]
 	public function connect(string $provider): RedirectResponse {
 		$impl = $this->registry->get($provider);
-		if ($impl === null || !$impl->isConfigured()) {
+		if (!$impl instanceof IOAuthProvider || !$impl->isConfigured()) {
 			return $this->backToSettings('not_configured');
 		}
 		// The random state ties the answer of the provider to this browser session.
@@ -73,7 +74,7 @@ class OauthController extends Controller {
 		$this->session->remove(self::SESSION_KEY);
 
 		$impl = $this->registry->get($provider);
-		if ($impl === null || $this->userId === null) {
+		if (!$impl instanceof IOAuthProvider || $this->userId === null) {
 			return $this->backToSettings('error');
 		}
 		if (!is_array($pending)

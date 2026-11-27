@@ -8,6 +8,7 @@ use OCA\HealthBridge\AppInfo\Application;
 use OCA\HealthBridge\Db\ConnectionMapper;
 use OCA\HealthBridge\Db\MeasureMapper;
 use OCA\HealthBridge\Model\MeasureType;
+use OCA\HealthBridge\Provider\ICredentialProvider;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Service\SyncService;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -53,7 +54,12 @@ class Personal implements ISettings {
 				'moreAvailable' => $connection !== null
 					&& array_diff($provider->getScopes(), SyncService::scopeList($connection->getScopes())) !== [],
 				'lastSync' => $connection?->getLastSync() ?? 0,
+				// With an open API the user is sent to the brand; without one,
+				// the user signs in from this page.
+				'signInHere' => $provider instanceof ICredentialProvider,
 				'connectUrl' => $this->urlGenerator->linkToRoute('healthbridge.oauth.connect', ['provider' => $id]),
+				'loginUrl' => $this->urlGenerator->linkToRoute('healthbridge.credential.login', ['provider' => $id]),
+				'codeUrl' => $this->urlGenerator->linkToRoute('healthbridge.credential.code', ['provider' => $id]),
 				'syncUrl' => $this->urlGenerator->linkToRoute('healthbridge.connection.sync', ['provider' => $id]),
 				'disconnectUrl' => $this->urlGenerator->linkToRoute('healthbridge.connection.disconnect', ['provider' => $id]),
 			];

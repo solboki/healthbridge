@@ -10,7 +10,9 @@ use SensitiveParameter;
 
 /**
  * Contract of a data source. Adding a brand means adding one class that
- * implements this interface and registering it in ProviderRegistry.
+ * implements IOAuthProvider (the user grants access on the site of the
+ * brand) or ICredentialProvider (the user signs in from Health Bridge),
+ * and registering it in ProviderRegistry.
  */
 interface IProvider {
 	/** Short lowercase identifier, used in URLs and in the database. */
@@ -30,15 +32,10 @@ interface IProvider {
 	 */
 	public function getScopes(): array;
 
-	/** URL the user is sent to in order to grant access. */
-	public function getAuthorizationUrl(string $state, string $redirectUri): string;
-
 	/**
-	 * @throws ProviderException
-	 */
-	public function exchangeCode(#[SensitiveParameter] string $code, string $redirectUri): TokenSet;
-
-	/**
+	 * Renew an expired access token. Only called once TokenSet::expiresAt
+	 * is reached.
+	 *
 	 * @throws ProviderException
 	 */
 	public function refresh(#[SensitiveParameter] string $refreshToken): TokenSet;

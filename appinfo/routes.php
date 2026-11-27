@@ -8,6 +8,10 @@ return [
 		['name' => 'oauth#connect', 'url' => '/oauth/{provider}/connect', 'verb' => 'GET'],
 		['name' => 'oauth#callback', 'url' => '/oauth/{provider}/callback', 'verb' => 'GET'],
 
+		// Sign-in with e-mail and password, for sources without an open API.
+		['name' => 'credential#login', 'url' => '/credentials/{provider}/login', 'verb' => 'POST'],
+		['name' => 'credential#code', 'url' => '/credentials/{provider}/code', 'verb' => 'POST'],
+
 		// Actions of the personal settings page (session + CSRF token).
 		['name' => 'connection#sync', 'url' => '/connections/{provider}/sync', 'verb' => 'POST'],
 		['name' => 'connection#disconnect', 'url' => '/connections/{provider}', 'verb' => 'DELETE'],
