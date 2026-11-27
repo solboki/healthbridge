@@ -38,6 +38,7 @@ class SyncServiceTest extends TestCase {
 		$this->connections->method('update')->willReturnArgument(0);
 		$this->connections->method('insert')->willReturnArgument(0);
 		$this->measures = $this->createMock(MeasureMapper::class);
+		$this->measures->method('transactional')->willReturnCallback(static fn (callable $fn) => $fn());
 		$this->logger = $this->createMock(LoggerInterface::class);
 
 		// Stand-in cipher: reversible and visibly different from the clear text.
@@ -66,6 +67,7 @@ class SyncServiceTest extends TestCase {
 		$connection->setRefreshToken('enc(old-refresh)');
 		$connection->setExpiresAt($expiresAt);
 		$connection->setSyncCursor(500);
+		$connection->setScopes('user.metrics');
 		return $connection;
 	}
 
@@ -82,7 +84,7 @@ class SyncServiceTest extends TestCase {
 	public function testSyncInsertsNewAndCorrectsChangedMeasures(): void {
 		$connection = $this->connection(self::NOW + 3600);
 		$this->provider->expects(self::never())->method('refresh');
-		$this->provider->expects(self::once())->method('fetchMeasures')->with('old-access', 500)
+		$this->provider->expects(self::once())->method('fetchMeasures')->with('old-access', 500, ['user.metrics'])
 			->willReturn(new FetchResult([
 				new MeasurePoint('g1', 'weight', 72.4, 'kg', 1000),
 				new MeasurePoint('g2', 'weight', 71.9, 'kg', 2000),
@@ -95,11 +97,12 @@ class SyncServiceTest extends TestCase {
 		$unchanged = new Measure();
 		$unchanged->setValue(71.0);
 		$unchanged->setMeasuredAt(3000);
-		$this->measures->method('findByKey')->willReturnMap([
-			['alice', 'withings', 'g1', 'weight', null],
-			['alice', 'withings', 'g2', 'weight', $corrected],
-			['alice', 'withings', 'g3', 'weight', $unchanged],
+		$this->measures->expects(self::once())->method('indexForProvider')->with('alice', 'withings')->willReturn([
+			MeasureMapper::key('g2', 'weight') => ['value' => 75.0, 'measuredAt' => 2000],
+			MeasureMapper::key('g3', 'weight') => ['value' => 71.0, 'measuredAt' => 3000],
 		]);
+		$this->measures->expects(self::once())->method('findByKey')
+			->with('alice', 'withings', 'g2', 'weight')->willReturn($corrected);
 		$this->measures->expects(self::once())->method('insert')
 			->with(self::callback(static fn (Measure $m): bool => $m->getUserId() === 'alice' && $m->getValue() === 72.4 && $m->getExternalId() === 'g1'))
 			->willReturnArgument(0);
@@ -112,11 +115,40 @@ class SyncServiceTest extends TestCase {
 		self::assertSame('ok', $connection->getLastStatus());
 	}
 
+	public function testAMeasureSentTwiceIsStoredOnce(): void {
+		$connection = $this->connection(self::NOW + 3600);
+		$this->provider->method('fetchMeasures')->willReturn(new FetchResult([
+			new MeasurePoint('g1', 'weight', 72.4, 'kg', 1000),
+			new MeasurePoint('g1', 'weight', 72.4, 'kg', 1000),
+		], 900));
+		$this->measures->method('indexForProvider')->willReturn([]);
+		$this->measures->expects(self::once())->method('insert')->willReturnArgument(0);
+
+		self::assertSame(1, $this->service->sync($connection));
+	}
+
+	public function testNewRightsRestartTheImportFromTheBeginning(): void {
+		$existing = $this->connection(self::NOW + 3600);
+		$this->connections->method('findForUser')->willReturn($existing);
+
+		$this->service->saveConnection('alice', 'withings', new TokenSet('a', 'r', 123, 'user.metrics'));
+		self::assertSame(500, $existing->getSyncCursor());
+
+		$this->service->saveConnection('alice', 'withings', new TokenSet('a', 'r', 123, 'user.activity,user.metrics'));
+		self::assertSame(0, $existing->getSyncCursor());
+		self::assertSame('user.activity,user.metrics', $existing->getScopes());
+	}
+
+	public function testScopeList(): void {
+		self::assertSame(['user.activity', 'user.metrics'], SyncService::scopeList('user.metrics, user.activity user.metrics'));
+		self::assertSame([], SyncService::scopeList(null));
+	}
+
 	public function testExpiredTokenIsRefreshedAndRotated(): void {
 		$connection = $this->connection(self::NOW - 10);
 		$this->provider->expects(self::once())->method('refresh')->with('old-refresh')
 			->willReturn(new TokenSet('new-access', 'new-refresh', self::NOW + 10800));
-		$this->provider->expects(self::once())->method('fetchMeasures')->with('new-access', 500)
+		$this->provider->expects(self::once())->method('fetchMeasures')->with('new-access', 500, ['user.metrics'])
 			->willReturn(new FetchResult([], 500));
 
 		$this->service->sync($connection);

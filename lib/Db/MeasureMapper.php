@@ -6,6 +6,7 @@ namespace OCA\HealthBridge\Db;
 
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
@@ -16,6 +17,8 @@ use OCP\IDBConnection;
  * @extends QBMapper<Measure>
  */
 class MeasureMapper extends QBMapper {
+	use TTransactional;
+
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'healthbridge_measures', Measure::class);
 	}
@@ -33,6 +36,45 @@ class MeasureMapper extends QBMapper {
 		} catch (DoesNotExistException) {
 			return null;
 		}
+	}
+
+	/**
+	 * Everything already stored for one source, to tell new measures from
+	 * known ones without one query per measure.
+	 *
+	 * @return array<string, array{value: float, measuredAt: int}> keyed by self::key()
+	 */
+	public function indexForProvider(string $userId, string $provider): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('external_id', 'type', 'value', 'measured_at')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('provider', $qb->createNamedParameter($provider)));
+		$result = $qb->executeQuery();
+		$index = [];
+		while ($row = $result->fetch()) {
+			$index[self::key((string)$row['external_id'], (string)$row['type'])] = [
+				'value' => (float)$row['value'],
+				'measuredAt' => (int)$row['measured_at'],
+			];
+		}
+		$result->closeCursor();
+		return $index;
+	}
+
+	public static function key(string $externalId, string $type): string {
+		return $externalId . "\n" . $type;
+	}
+
+	/**
+	 * Run $fn in one transaction: all of an import is stored, or none of it.
+	 *
+	 * @template T
+	 * @param callable(): T $fn
+	 * @return T
+	 */
+	public function transactional(callable $fn) {
+		return $this->atomic($fn, $this->db);
 	}
 
 	/**

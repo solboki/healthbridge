@@ -2,7 +2,7 @@
 
 Health Bridge est une application Nextcloud. Elle rapatrie chez vous les mesures de vos appareils de santé connectés, puis vous laisse les brancher sur les outils de votre choix.
 
-Cette version 0.1.3 est un squelette. Elle gère un seul fabricant, Withings. Elle a été vérifiée par des tests automatiques, mais pas encore installée sur une instance Nextcloud réelle. Ne lui confiez pas de données auxquelles vous tenez avant vos propres essais.
+Cette version 0.2.0 est une version de jeunesse. Elle gère un seul fabricant, Withings : mesures ponctuelles (poids, tension, température…), activité quotidienne et sommeil. Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
 
 ## Le principe
 
@@ -29,6 +29,8 @@ Les tâches de fond de Nextcloud doivent être actives (mode « Cron » recomman
 3. Reportez l'identifiant client et le secret client dans Nextcloud.
 4. Chaque utilisateur ouvre ensuite ses Paramètres personnels, section « Données de santé », et clique sur « Connecter ».
 
+Si vous vous étiez connecté avec une version antérieure à la 0.2.0, la page vous propose un bouton « Autoriser ». Il vous renvoie une fois chez Withings pour accorder la lecture de l'activité et du sommeil. Tout l'historique est alors importé, ce qui peut prendre une à deux minutes.
+
 Point à vérifier lors de votre premier essai : Withings peut exiger que l'adresse de retour soit en HTTPS et joignable depuis Internet. La documentation publique ne le précise pas.
 
 ## Lire ses données depuis un autre outil
@@ -50,12 +52,20 @@ curl -u "utilisateur:mot-de-passe-d-application" \
 
 L'export complet en CSV ou en JSON se fait depuis la page des paramètres personnels.
 
+### Comment lire les mesures
+
+- Une mesure ponctuelle (poids, tension…) porte l'heure à laquelle elle a été prise.
+- L'activité est un total par jour (`steps`, `distance`, `active_calories`…). Il porte la date du jour, à midi heure locale. Le total du jour en cours grossit au fil des synchronisations.
+- Le sommeil est une valeur par nuit ou par sieste (`sleep_duration`, `sleep_deep_duration`, `sleep_score`…). Elle porte l'heure du réveil. L'heure du coucher se retrouve en retirant `sleep_time_in_bed`.
+- Les durées sont en secondes (`s`). Les unités suivent UCUM ; les grandeurs sans unité physique sont notées entre accolades : `{steps}`, `{floors}`, `{count}`, `{score}`.
+- `floors_climbed` est un nombre d'étages, pas un dénivelé en mètres : c'est ce que fournit Withings.
+
 ## Ce qui est protégé, et ce qui ne l'est pas
 
 Ce qui est en place :
 
 - Les échanges avec Withings passent uniquement en HTTPS.
-- L'application ne demande à Withings que le droit de lire les mesures (`user.metrics`).
+- L'application ne demande à Withings que deux droits de lecture : les mesures (`user.metrics`), l'activité et le sommeil (`user.activity`).
 - Les jetons d'accès sont chiffrés en base avec le secret de l'instance. Le secret client l'est aussi.
 - Aucun jeton, aucun secret et aucune mesure n'est écrit dans les journaux.
 - Chaque requête sur les mesures est limitée à un seul utilisateur. Il n'existe aucune lecture transversale.
@@ -74,7 +84,7 @@ Les limites à connaître :
 - Jetons d'accès propres à l'application, limités à certains types de mesures et révocables un par un.
 - Journal des accès consultable par l'utilisateur.
 - Révocation de l'autorisation côté Withings à la déconnexion (demande une requête signée).
-- Sommeil et activité Withings (droits `user.activity` et `user.sleepevents`).
+- Séances de sport Withings et détail du sommeil minute par minute.
 - Connecteur Garmin, isolé dans un module séparé, car Garmin n'offre pas d'API ouverte aux particuliers.
 - Export FHIR.
 - Envoi facultatif des mesures vers l'application Nextcloud Health (version 3), qui offre déjà journal, statistiques et tableau de bord.

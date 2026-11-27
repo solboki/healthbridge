@@ -8,6 +8,7 @@ use OCA\HealthBridge\Db\Connection;
 use OCA\HealthBridge\Db\ConnectionMapper;
 use OCA\HealthBridge\Db\Measure;
 use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Model\MeasurePoint;
 use OCA\HealthBridge\Model\TokenSet;
 use OCA\HealthBridge\Provider\IProvider;
 use OCA\HealthBridge\Provider\ProviderException;
@@ -44,6 +45,12 @@ class SyncService {
 			$connection->setSyncCursor(0);
 			$connection->setLastSync(0);
 		}
+		if (!$isNew && $tokens->scopes !== '' && self::scopeList($tokens->scopes) !== self::scopeList($connection->getScopes())) {
+			// The user granted different rights: data that was out of reach
+			// may now be readable, so import the full history again.
+			// Measures already stored are recognized and left alone.
+			$connection->setSyncCursor(0);
+		}
 		$this->vault->store($connection, $tokens);
 		$connection->setLastStatus('connected');
 		return $isNew ? $this->connections->insert($connection) : $this->connections->update($connection);
@@ -63,32 +70,10 @@ class SyncService {
 
 		try {
 			$accessToken = $this->validAccessToken($provider, $connection);
-			$result = $provider->fetchMeasures($accessToken, $connection->getSyncCursor());
-			$changed = 0;
-			foreach ($result->points as $point) {
-				$existing = $this->measures->findByKey(
-					$connection->getUserId(), $connection->getProvider(), $point->externalId, $point->type,
-				);
-				if ($existing === null) {
-					$measure = new Measure();
-					$measure->setUserId($connection->getUserId());
-					$measure->setProvider($connection->getProvider());
-					$measure->setExternalId($point->externalId);
-					$measure->setType($point->type);
-					$measure->setValue($point->value);
-					$measure->setUnit($point->unit);
-					$measure->setMeasuredAt($point->measuredAt);
-					$measure->setImportedAt($this->time->getTime());
-					$this->measures->insert($measure);
-					$changed++;
-				} elseif ($existing->getValue() !== $point->value || $existing->getMeasuredAt() !== $point->measuredAt) {
-					// The user corrected the measure on the provider side.
-					$existing->setValue($point->value);
-					$existing->setMeasuredAt($point->measuredAt);
-					$this->measures->update($existing);
-					$changed++;
-				}
-			}
+			$result = $provider->fetchMeasures(
+				$accessToken, $connection->getSyncCursor(), self::scopeList($connection->getScopes()),
+			);
+			$changed = $this->measures->transactional(fn (): int => $this->store($connection, $result->points));
 			$connection->setSyncCursor($result->cursor);
 			$connection->setLastSync($this->time->getTime());
 			$connection->setLastStatus('ok');
@@ -102,6 +87,59 @@ class SyncService {
 			$this->recordFailure($connection, $wrapped);
 			throw $wrapped;
 		}
+	}
+
+	/**
+	 * @param list<MeasurePoint> $points
+	 * @return int number of measures added or corrected
+	 */
+	private function store(Connection $connection, array $points): int {
+		$userId = $connection->getUserId();
+		$providerId = $connection->getProvider();
+		$known = $this->measures->indexForProvider($userId, $providerId);
+		$changed = 0;
+		foreach ($points as $point) {
+			$key = MeasureMapper::key($point->externalId, $point->type);
+			$stored = $known[$key] ?? null;
+			if ($stored === null) {
+				$measure = new Measure();
+				$measure->setUserId($userId);
+				$measure->setProvider($providerId);
+				$measure->setExternalId($point->externalId);
+				$measure->setType($point->type);
+				$measure->setValue($point->value);
+				$measure->setUnit($point->unit);
+				$measure->setMeasuredAt($point->measuredAt);
+				$measure->setImportedAt($this->time->getTime());
+				$this->measures->insert($measure);
+				$changed++;
+			} elseif ($stored['value'] !== $point->value || $stored['measuredAt'] !== $point->measuredAt) {
+				// Corrected on the provider side, or a daily total that grew.
+				$existing = $this->measures->findByKey($userId, $providerId, $point->externalId, $point->type);
+				if ($existing === null) {
+					continue;
+				}
+				$existing->setValue($point->value);
+				$existing->setMeasuredAt($point->measuredAt);
+				$this->measures->update($existing);
+				$changed++;
+			} else {
+				continue;
+			}
+			// A provider may send the same measure twice in one answer.
+			$known[$key] = ['value' => $point->value, 'measuredAt' => $point->measuredAt];
+		}
+		return $changed;
+	}
+
+	/**
+	 * @return list<string> sorted, so that two lists can be compared
+	 */
+	public static function scopeList(?string $scopes): array {
+		$list = preg_split('/[\s,]+/', (string)$scopes, -1, PREG_SPLIT_NO_EMPTY);
+		$list = array_values(array_unique($list === false ? [] : $list));
+		sort($list);
+		return $list;
 	}
 
 	/**

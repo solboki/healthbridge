@@ -9,6 +9,7 @@ use OCA\HealthBridge\Db\ConnectionMapper;
 use OCA\HealthBridge\Db\MeasureMapper;
 use OCA\HealthBridge\Model\MeasureType;
 use OCA\HealthBridge\Provider\ProviderRegistry;
+use OCA\HealthBridge\Service\SyncService;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IURLGenerator;
 use OCP\Settings\ISettings;
@@ -25,6 +26,19 @@ class Personal implements ISettings {
 	}
 
 	public function getForm(): TemplateResponse {
+		Util::addScript(Application::APP_ID, 'common');
+		Util::addScript(Application::APP_ID, 'personal');
+		Util::addStyle(Application::APP_ID, 'settings');
+
+		return new TemplateResponse(Application::APP_ID, 'personal', $this->parameters(), '');
+	}
+
+	/**
+	 * Everything the template needs.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function parameters(): array {
 		$userId = (string)$this->userId;
 		$providers = [];
 		foreach ($this->registry->all() as $id => $provider) {
@@ -35,6 +49,9 @@ class Personal implements ISettings {
 				'configured' => $provider->isConfigured(),
 				'connected' => $connection !== null,
 				'status' => $connection?->getLastStatus(),
+				// True when this version can read more than what the user granted so far.
+				'moreAvailable' => $connection !== null
+					&& array_diff($provider->getScopes(), SyncService::scopeList($connection->getScopes())) !== [],
 				'lastSync' => $connection?->getLastSync() ?? 0,
 				'connectUrl' => $this->urlGenerator->linkToRoute('healthbridge.oauth.connect', ['provider' => $id]),
 				'syncUrl' => $this->urlGenerator->linkToRoute('healthbridge.connection.sync', ['provider' => $id]),
@@ -44,26 +61,28 @@ class Personal implements ISettings {
 
 		$summary = [];
 		foreach ($this->measures->summaryByType($userId) as $type => $row) {
+			$unit = MeasureType::displayUnit($type, $row['unit']);
 			$summary[] = $row + [
+				'type' => $type,
 				'label' => MeasureType::label($type),
-				// Only our own labels go through the translator: it reads "%" as a placeholder.
+				// Only our own labels and a short list of units go through the
+				// translator: it reads "%" as a placeholder.
 				'knownType' => MeasureType::isKnown($type),
-				'displayUnit' => MeasureType::displayUnit($row['unit']),
+				'displayUnit' => $unit,
+				'translateUnit' => in_array($unit, MeasureType::TRANSLATED_UNITS, true),
+				'duration' => $row['unit'] === 's' ? MeasureType::hoursAndMinutes($row['value']) : null,
 			];
 		}
+		usort($summary, static fn (array $a, array $b): int => MeasureType::rank($a['type']) <=> MeasureType::rank($b['type']));
 
-		Util::addScript(Application::APP_ID, 'common');
-		Util::addScript(Application::APP_ID, 'personal');
-		Util::addStyle(Application::APP_ID, 'settings');
-
-		return new TemplateResponse(Application::APP_ID, 'personal', [
+		return [
 			'providers' => $providers,
 			'summary' => $summary,
 			'purgeUrl' => $this->urlGenerator->linkToRoute('healthbridge.connection.purge'),
 			'csvUrl' => $this->urlGenerator->linkToRoute('healthbridge.export.download', ['format' => 'csv']),
 			'jsonUrl' => $this->urlGenerator->linkToRoute('healthbridge.export.download', ['format' => 'json']),
 			'apiUrl' => $this->urlGenerator->getAbsoluteURL('/ocs/v2.php/apps/healthbridge/api/v1/measures'),
-		], '');
+		];
 	}
 
 	public function getSection(): string {

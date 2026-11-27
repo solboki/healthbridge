@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Withings: daily activity (steps, distance, floors, calories, activity durations, heart rate of the day) and sleep summaries (durations per stage, time in bed, wake-ups, score, snoring, heart and respiratory rate). This needs the extra right `user.activity`: users who connected with an earlier version are invited to authorize it, and the full history is then imported.
+- An import is now stored in one database transaction and no longer runs one query per measure.
+- Personal page: durations are shown in hours and minutes, measures are listed in a fixed order (body, heart, activity, sleep).
+- Provider contract: `IProvider::getScopes()` is new and `fetchMeasures()` receives the rights the user granted.
+
 ## 0.1.3
 
 - Fix: the personal page failed with a server error as soon as a percentage (body fat, SpO2) was stored. The unit "%" was passed to the translator, which reads it as a placeholder.

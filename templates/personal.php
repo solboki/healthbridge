@@ -35,6 +35,12 @@
 					<button class="healthbridge-sync"><?php p($l->t('Synchronize now')); ?></button>
 				<?php endif; ?>
 				<button class="healthbridge-disconnect"><?php p($l->t('Disconnect')); ?></button>
+				<?php if ($provider['moreAvailable'] && $provider['status'] !== 'reconnect'): ?>
+					<p class="healthbridge-more">
+						<?php p($l->t('This version can also fetch your activity and your sleep. Authorize it once at the manufacturer:')); ?>
+						<a class="button" href="<?php p($provider['connectUrl']); ?>"><?php p($l->t('Authorize')); ?></a>
+					</p>
+				<?php endif; ?>
 			<?php endif; ?>
 		</div>
 	<?php endforeach; ?>
@@ -45,6 +51,7 @@
 	<?php else: ?>
 		<p class="settings-hint">
 			<?php p($l->t('One line per kind of measure. The values themselves are in the exports below.')); ?>
+			<?php p($l->t('Activity is a total per day. Sleep is one value per night, dated at wake-up.')); ?>
 		</p>
 		<table class="healthbridge-summary">
 			<thead>
@@ -61,7 +68,15 @@
 					<tr>
 						<td><?php p($row['knownType'] ? $l->t($row['label']) : $row['label']); ?></td>
 						<td class="healthbridge-number"><?php p((string)$row['count']); ?></td>
-						<td class="healthbridge-number"><?php p(\OCA\HealthBridge\Model\MeasureType::formatValue($row['value'], $l->getLocaleCode()) . ' ' . ($row['displayUnit'] === 'years' ? $l->t('years') : $row['displayUnit'])); ?></td>
+						<td class="healthbridge-number">
+							<?php if ($row['duration'] !== null && $row['duration'][0] > 0): ?>
+								<?php p($l->t('%1$s h %2$s min', [(string)$row['duration'][0], str_pad((string)$row['duration'][1], 2, '0', STR_PAD_LEFT)])); ?>
+							<?php elseif ($row['duration'] !== null): ?>
+								<?php p($l->t('%1$s min', [(string)$row['duration'][1]])); ?>
+							<?php else: ?>
+								<?php p(trim(\OCA\HealthBridge\Model\MeasureType::formatValue($row['value'], $l->getLocaleCode()) . ' ' . ($row['translateUnit'] ? $l->t($row['displayUnit']) : $row['displayUnit']))); ?>
+							<?php endif; ?>
+						</td>
 						<td><?php p($l->l('date', $row['last'])); ?></td>
 						<td><?php p($l->l('date', $row['first'])); ?></td>
 					</tr>
