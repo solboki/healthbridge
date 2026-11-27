@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Fix: a measure worth exactly 0 (a day without intense activity, a night without snoring) made the whole import fail with a database error.
+- A failed import now logs the kind of database error, still without any stored value.
+
 ## 0.2.0
 
 - Withings: daily activity (steps, distance, floors, calories, activity durations, heart rate of the day) and sleep summaries (durations per stage, time in bed, wake-ups, score, snoring, heart and respiratory rate). This needs the extra right `user.activity`: users who connected with an earlier version are invited to authorize it, and the full history is then imported.

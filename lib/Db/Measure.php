@@ -31,10 +31,13 @@ class Measure extends Entity {
 	protected ?string $provider = null;
 	protected ?string $externalId = null;
 	protected ?string $type = null;
-	protected float $value = 0.0;
+	// No default value on purpose. Nextcloud ignores a setter that receives
+	// the value the property already holds: with a default of 0, a measure
+	// worth 0 (no intense activity, no snoring) was left out of the INSERT.
+	protected ?float $value = null;
 	protected ?string $unit = null;
-	protected int $measuredAt = 0;
-	protected int $importedAt = 0;
+	protected ?int $measuredAt = null;
+	protected ?int $importedAt = null;
 
 	public function __construct() {
 		$this->addType('value', 'float');
@@ -50,9 +53,9 @@ class Measure extends Entity {
 	public function toPublicArray(): array {
 		return [
 			'type' => (string)$this->type,
-			'value' => $this->value,
+			'value' => (float)$this->value,
 			'unit' => (string)$this->unit,
-			'measured_at' => gmdate('Y-m-d\TH:i:s\Z', $this->measuredAt),
+			'measured_at' => gmdate('Y-m-d\TH:i:s\Z', (int)$this->measuredAt),
 			'provider' => (string)$this->provider,
 		];
 	}

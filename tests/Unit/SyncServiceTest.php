@@ -127,6 +127,28 @@ class SyncServiceTest extends TestCase {
 		self::assertSame(1, $this->service->sync($connection));
 	}
 
+	/**
+	 * 0.2.0 failed on the first day without intense activity: Nextcloud only
+	 * writes the fields it believes were changed.
+	 */
+	public function testAValueOfZeroIsReallyWritten(): void {
+		$connection = $this->connection(self::NOW + 3600);
+		$this->provider->method('fetchMeasures')->willReturn(new FetchResult([
+			new MeasurePoint('activity:1970-01-01', 'activity_intense_duration', 0.0, 's', 0),
+		], 900));
+		$this->measures->method('indexForProvider')->willReturn([]);
+		$this->measures->expects(self::once())->method('insert')
+			->with(self::callback(static function (Measure $m): bool {
+				$written = array_keys($m->getUpdatedFields());
+				sort($written);
+				return $written === ['externalId', 'importedAt', 'measuredAt', 'provider', 'type', 'unit', 'userId', 'value']
+					&& $m->getValue() === 0.0 && $m->getMeasuredAt() === 0;
+			}))
+			->willReturnArgument(0);
+
+		self::assertSame(1, $this->service->sync($connection));
+	}
+
 	public function testNewRightsRestartTheImportFromTheBeginning(): void {
 		$existing = $this->connection(self::NOW + 3600);
 		$this->connections->method('findForUser')->willReturn($existing);

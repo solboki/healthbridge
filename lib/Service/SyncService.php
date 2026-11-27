@@ -14,6 +14,7 @@ use OCA\HealthBridge\Provider\IProvider;
 use OCA\HealthBridge\Provider\ProviderException;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\DB\Exception as DbException;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -83,7 +84,10 @@ class SyncService {
 			$this->recordFailure($connection, $e);
 			throw $e;
 		} catch (Throwable $e) {
-			$wrapped = new ProviderException('Synchronization failed (' . $e::class . ')', ProviderException::UNEXPECTED);
+			// The message of a database error may quote stored values: keep
+			// only the class and, for the database, the kind of failure.
+			$detail = $e::class . ($e instanceof DbException ? ', database reason ' . ($e->getReason() ?? 'unknown') : '');
+			$wrapped = new ProviderException('Synchronization failed (' . $detail . ')', ProviderException::UNEXPECTED);
 			$this->recordFailure($connection, $wrapped);
 			throw $wrapped;
 		}
