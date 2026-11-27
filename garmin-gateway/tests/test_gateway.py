@@ -243,6 +243,20 @@ class MappingTest(unittest.TestCase):
             {p["type"]: p["value"] for p in workout},
         )
 
+    def test_fitness_age_alone(self) -> None:
+        noon = int(dt.datetime(2026, 11, 26, 12, tzinfo=dt.timezone.utc).timestamp())
+        expected = [{"external_id": "fitness:2026-11-26", "type": "fitness_age", "value": 38.4, "measured_at": noon}]
+        self.assertEqual(expected, mapping.fitness_age_points([{"calendarDate": "2026-11-26", "values": {"fitnessAge": 38.4}}]))
+        self.assertEqual(expected, mapping.fitness_age_points([{"calendarDate": "2026-11-26", "fitnessAge": 38.4}, {"calendarDate": "2026-11-25"}]))
+        self.assertEqual([], mapping.fitness_age_points({"error": "none"}))
+
+    def test_shape_never_holds_values(self) -> None:
+        described = mapping.shape([{"calendarDate": "2026-11-26", "values": {"fitnessAge": 38.4, "tags": ["secret"]}}])
+        self.assertEqual("[{calendarDate, values: {fitnessAge, tags: [str]}}]", described)
+        for leaked in ("2026", "38", "secret"):
+            self.assertNotIn(leaked, described)
+        self.assertEqual("{a: {b: {c: {...}}}}", mapping.shape({"a": {"b": {"c": {"d": 1}}}}))
+
     def test_field_names_never_hold_values(self) -> None:
         self.assertEqual(["a", "b"], mapping.field_names({"b": 72.4, "a": "secret"}))
         self.assertEqual([], mapping.field_names([1, 2]))

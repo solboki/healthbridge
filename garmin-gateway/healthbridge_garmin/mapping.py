@@ -270,6 +270,19 @@ def fitness_points(body: Any) -> list[Point]:
     return points
 
 
+def fitness_age_points(body: Any) -> list[Point]:
+    """Fitness age per day, for accounts that have one without a VO2 max."""
+    points: list[Point] = []
+    for row in _rows(body):
+        stamp = _noon(row.get("calendarDate"))
+        values = row.get("values") if isinstance(row.get("values"), dict) else row
+        age = _number(values.get("fitnessAge"))
+        if stamp is None or not age:
+            continue
+        points.append({"external_id": f"fitness:{stamp[0]}", "type": "fitness_age", "value": round(age, 3), "measured_at": stamp[1]})
+    return points
+
+
 def readiness_points(body: Any) -> list[Point]:
     """Training readiness: Garmin recomputes it during the day, the last one is kept."""
     latest: dict[str, tuple[str, float]] = {}
@@ -332,3 +345,14 @@ def workout_points(body: Any) -> list[Point]:
 def field_names(value: Any) -> list[str]:
     """Names of the fields of an answer, without any value. For the log."""
     return sorted(str(key) for key in value) if isinstance(value, dict) else []
+
+
+def shape(value: Any, depth: int = 3) -> str:
+    """How an answer is built: names of fields and kinds of containers, never a value."""
+    if isinstance(value, dict):
+        if depth == 0:
+            return "{...}"
+        return "{" + ", ".join(f"{key}: {shape(value[key], depth - 1)}" if isinstance(value[key], (dict, list)) else str(key) for key in sorted(value, key=str)) + "}"
+    if isinstance(value, list):
+        return "[" + (shape(value[0], depth) if value else "") + "]"
+    return type(value).__name__

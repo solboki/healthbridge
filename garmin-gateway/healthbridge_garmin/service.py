@@ -16,7 +16,7 @@ from . import mapping
 
 LOG = logging.getLogger("healthbridge_garmin")
 
-# One fetch covers at most this many days: two requests per day, plus six per range.
+# One fetch covers at most this many days: two requests per day, plus seven per range.
 MAX_DAYS = 40
 # Pause between two requests to Garmin, in seconds.
 PAUSE = 0.3
@@ -162,14 +162,22 @@ class GarminService:
             # the fetch goes on: it must not hold back the days already read.
             for label, reader, mapper in (
                 ("fitness", lambda: garmin.get_max_metrics_range(first, last), mapping.fitness_points),
+                ("fitness age", lambda: garmin.get_fitness_age_daily(first, last), mapping.fitness_age_points),
                 ("training readiness", lambda: garmin.get_training_readiness_range(first, last), mapping.readiness_points),
                 ("blood pressure", lambda: garmin.get_blood_pressure(first, last), mapping.pressure_points),
                 ("hydration", lambda: garmin.get_daily_hydration_stats(first, last), mapping.hydration_points),
                 ("workouts", lambda: garmin.get_activities_by_date(first, last), mapping.workout_points),
             ):
-                found = mapper(call(label, None, reader))
+                answer = call(label, None, reader)
+                found = mapper(answer)
                 LOG.info("%s: %d values", label, len(found))
+                if not found and answer:
+                    # Garmin answered something this gateway could not read:
+                    # how it is built, without any value, tells what to fix.
+                    LOG.info("%s, unread answer: %s", label, mapping.shape(answer)[:1500])
                 points.extend(found)
+        # Two readings may give the same value (fitness age): the last one wins.
+        points = list({(point["external_id"], point["type"]): point for point in points}.values())
         LOG.info("types read: %s", ", ".join(sorted({point["type"] for point in points})) or "none")
 
         return {

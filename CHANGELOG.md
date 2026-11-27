@@ -2,6 +2,8 @@
 
 ## 0.5.0
 
+- Gateway 0.2.1: fitness age for accounts without a VO2 max; an answer the gateway could not read is described in its log (names only).
+
 - Garmin (gateway 0.2.0 required): stress, energy reserve ("Body Battery"), blood oxygen, respiratory rate by day, heart rate variability during sleep, naps, sedentary and active time, VO2 max, fitness age, training readiness, blood pressure and water intake entered in Garmin Connect, and workouts as figures (time, distance, calories, heart rate, training load). The sport, the name and the track of a workout are not kept.
 - 36 new measure types, and two new groups on the charts page: "Stress and energy" and "Training".
 - On upgrade, the Garmin history is read again from today backwards, so that the days already imported get the new values. Nothing is deleted.

@@ -25,7 +25,7 @@ Les commandes supposent Nextcloud AIO, dont le réseau Docker s'appelle `nextclo
 1. Construire l'image, depuis ce dossier :
 
    ```
-   sudo docker build -t healthbridge-garmin:0.2.0 .
+   sudo docker build -t healthbridge-garmin:0.2.1 .
    ```
 
 2. Créer le secret partagé, dans un fichier lisible par vous seul :
@@ -40,7 +40,7 @@ Les commandes supposent Nextcloud AIO, dont le réseau Docker s'appelle `nextclo
    sudo docker run -d --name healthbridge-garmin --restart unless-stopped \
      --network nextcloud-aio --env-file ~/healthbridge-garmin.env \
      --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-     healthbridge-garmin:0.2.0
+     healthbridge-garmin:0.2.1
    ```
 
 4. Vérifier qu'elle a démarré :
@@ -49,7 +49,7 @@ Les commandes supposent Nextcloud AIO, dont le réseau Docker s'appelle `nextclo
    sudo docker logs healthbridge-garmin
    ```
 
-   La première ligne doit annoncer « Health Bridge Garmin gateway 0.2.0 ».
+   La première ligne doit annoncer « Health Bridge Garmin gateway 0.2.1 ».
 
 5. Dans Nextcloud, Paramètres d'administration, section « Données de santé », bloc Garmin :
    - Adresse de la passerelle : `http://healthbridge-garmin:8765`
