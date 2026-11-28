@@ -105,6 +105,24 @@ final class MeasureType {
 	public const BLOOD_GLUCOSE = 'blood_glucose';
 	public const HEART_RATE_VARIABILITY = 'heart_rate_variability';
 
+	// Body measurements taken with a tape measure. One value per reading.
+	public const GIRTH_NECK = 'girth_neck';
+	public const GIRTH_SHOULDER = 'girth_shoulder';
+	public const GIRTH_CHEST = 'girth_chest';
+	public const GIRTH_WAIST = 'girth_waist';
+	public const GIRTH_ABDOMEN = 'girth_abdomen';
+	public const GIRTH_HIP = 'girth_hip';
+	public const GIRTH_ARM = 'girth_arm';
+	public const GIRTH_ARM_LEFT = 'girth_arm_left';
+	public const GIRTH_ARM_RIGHT = 'girth_arm_right';
+	public const GIRTH_THIGH = 'girth_thigh';
+	public const GIRTH_THIGH_LEFT = 'girth_thigh_left';
+	public const GIRTH_THIGH_RIGHT = 'girth_thigh_right';
+	public const GIRTH_CALF = 'girth_calf';
+	public const GIRTH_CALF_LEFT = 'girth_calf_left';
+	public const GIRTH_CALF_RIGHT = 'girth_calf_right';
+	public const WAIST_HIP_RATIO = 'waist_hip_ratio';
+
 	/** @var array<string, string> type => UCUM unit */
 	public const UNITS = [
 		self::WEIGHT => 'kg',
@@ -190,6 +208,22 @@ final class MeasureType {
 		self::BMI => 'kg/m2',
 		self::BLOOD_GLUCOSE => 'mmol/L',
 		self::HEART_RATE_VARIABILITY => 'ms',
+		self::GIRTH_NECK => 'cm',
+		self::GIRTH_SHOULDER => 'cm',
+		self::GIRTH_CHEST => 'cm',
+		self::GIRTH_WAIST => 'cm',
+		self::GIRTH_ABDOMEN => 'cm',
+		self::GIRTH_HIP => 'cm',
+		self::GIRTH_ARM => 'cm',
+		self::GIRTH_ARM_LEFT => 'cm',
+		self::GIRTH_ARM_RIGHT => 'cm',
+		self::GIRTH_THIGH => 'cm',
+		self::GIRTH_THIGH_LEFT => 'cm',
+		self::GIRTH_THIGH_RIGHT => 'cm',
+		self::GIRTH_CALF => 'cm',
+		self::GIRTH_CALF_LEFT => 'cm',
+		self::GIRTH_CALF_RIGHT => 'cm',
+		self::WAIST_HIP_RATIO => '{ratio}',
 	];
 
 	/** @var array<string, string> type => English label, translated in the templates */
@@ -277,6 +311,22 @@ final class MeasureType {
 		self::BMI => 'Body mass index',
 		self::BLOOD_GLUCOSE => 'Blood glucose',
 		self::HEART_RATE_VARIABILITY => 'Heart rate variability (day)',
+		self::GIRTH_NECK => 'Neck circumference',
+		self::GIRTH_SHOULDER => 'Shoulder circumference',
+		self::GIRTH_CHEST => 'Chest circumference',
+		self::GIRTH_WAIST => 'Waist circumference',
+		self::GIRTH_ABDOMEN => 'Abdomen circumference',
+		self::GIRTH_HIP => 'Hip circumference',
+		self::GIRTH_ARM => 'Arm circumference',
+		self::GIRTH_ARM_LEFT => 'Left arm circumference',
+		self::GIRTH_ARM_RIGHT => 'Right arm circumference',
+		self::GIRTH_THIGH => 'Thigh circumference',
+		self::GIRTH_THIGH_LEFT => 'Left thigh circumference',
+		self::GIRTH_THIGH_RIGHT => 'Right thigh circumference',
+		self::GIRTH_CALF => 'Calf circumference',
+		self::GIRTH_CALF_LEFT => 'Left calf circumference',
+		self::GIRTH_CALF_RIGHT => 'Right calf circumference',
+		self::WAIST_HIP_RATIO => 'Waist-to-hip ratio',
 	];
 
 	/**
@@ -289,6 +339,11 @@ final class MeasureType {
 			self::WEIGHT, self::FAT_RATIO, self::FAT_MASS, self::FAT_FREE_MASS, self::MUSCLE_MASS,
 			self::BONE_MASS, self::HYDRATION, self::HEIGHT, self::TEMPERATURE, self::BODY_TEMPERATURE,
 			self::SKIN_TEMPERATURE, self::BMI, self::BLOOD_GLUCOSE,
+		],
+		'girth' => [
+			self::GIRTH_NECK, self::GIRTH_SHOULDER, self::GIRTH_CHEST, self::GIRTH_WAIST, self::GIRTH_ABDOMEN, self::GIRTH_HIP,
+			self::GIRTH_ARM, self::GIRTH_ARM_LEFT, self::GIRTH_ARM_RIGHT, self::GIRTH_THIGH, self::GIRTH_THIGH_LEFT, self::GIRTH_THIGH_RIGHT,
+			self::GIRTH_CALF, self::GIRTH_CALF_LEFT, self::GIRTH_CALF_RIGHT, self::WAIST_HIP_RATIO,
 		],
 		'heart' => [
 			self::BP_SYSTOLIC, self::BP_DIASTOLIC, self::RESTING_HEART_RATE, self::HEART_RATE,
@@ -320,6 +375,7 @@ final class MeasureType {
 	/** @var array<string, string> section => English title, translated by the caller */
 	public const SECTION_TITLES = [
 		'body' => 'Body',
+		'girth' => 'Body measurements',
 		'heart' => 'Heart',
 		'activity' => 'Activity',
 		'sleep' => 'Sleep',
@@ -356,6 +412,7 @@ final class MeasureType {
 		'{count}' => '',
 		'{score}' => '',
 		'kg/m2' => 'kg/m²',
+		'{ratio}' => '',
 	];
 
 	/** @var array<string, string> type => English display unit, when the unit alone is ambiguous */

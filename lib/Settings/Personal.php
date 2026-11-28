@@ -46,8 +46,10 @@ class Personal implements ISettings {
 	public function parameters(): array {
 		$userId = (string)$this->userId;
 		$providers = [];
+		$connected = [];
 		foreach ($this->registry->all() as $id => $provider) {
 			$connection = $this->connections->findForUser($userId, $id);
+			$connected[$id] = $connection !== null;
 			$providers[] = [
 				'id' => $id,
 				'name' => $provider->getName(),
@@ -61,6 +63,7 @@ class Personal implements ISettings {
 				// With an open API the user is sent to the brand; without one,
 				// the user signs in from this page.
 				'signInHere' => $provider instanceof ICredentialProvider,
+				'keepsPassword' => $provider instanceof ICredentialProvider && $provider->keepsPassword(),
 				'connectUrl' => $this->urlGenerator->linkToRoute('healthbridge.oauth.connect', ['provider' => $id]),
 				'loginUrl' => $this->urlGenerator->linkToRoute('healthbridge.credential.login', ['provider' => $id]),
 				'codeUrl' => $this->urlGenerator->linkToRoute('healthbridge.credential.code', ['provider' => $id]),
@@ -89,7 +92,8 @@ class Personal implements ISettings {
 		$imported = [];
 		$counts = $this->measures->countByProvider($userId);
 		foreach (ImportSource::NAMES as $id => $name) {
-			if (($counts[$id] ?? 0) > 0) {
+			// A brand that is also connected is erased from its own line, above.
+			if (($counts[$id] ?? 0) > 0 && !($connected[$id] ?? false)) {
 				$imported[] = [
 					'id' => $id,
 					'name' => $name,

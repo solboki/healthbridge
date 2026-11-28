@@ -13,7 +13,7 @@ use OCA\HealthBridge\Model\MeasureType;
 use OCA\HealthBridge\Model\Sport;
 use OCA\HealthBridge\Model\WorkoutInfo;
 use OCA\HealthBridge\Model\TokenSet;
-use OCA\HealthBridge\Provider\ICredentialProvider;
+use OCA\HealthBridge\Provider\IGatewayProvider;
 use OCA\HealthBridge\Provider\ProviderException;
 use OCA\HealthBridge\Service\ProviderConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -30,7 +30,7 @@ use Throwable;
  * possibly renewed session that comes back. If Garmin breaks that unofficial
  * access, only the gateway is affected.
  */
-class GarminProvider implements ICredentialProvider {
+class GarminProvider implements IGatewayProvider {
 	public const ID = 'garmin';
 
 	/** Days re-read on every run: Garmin devices upload late and totals grow. */
@@ -85,6 +85,10 @@ class GarminProvider implements ICredentialProvider {
 
 	public function completeLogin(#[SensitiveParameter] string $pendingState, #[SensitiveParameter] string $code): TokenSet {
 		return $this->tokens($this->call('POST', '/v1/login/code', ['state' => $pendingState, 'code' => $code]));
+	}
+
+	public function keepsPassword(): bool {
+		return false;
 	}
 
 	public function checkGateway(): string {

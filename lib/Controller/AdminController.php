@@ -6,6 +6,7 @@ namespace OCA\HealthBridge\Controller;
 
 use OCA\HealthBridge\AppInfo\Application;
 use OCA\HealthBridge\Provider\ICredentialProvider;
+use OCA\HealthBridge\Provider\IGatewayProvider;
 use OCA\HealthBridge\Provider\ProviderException;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Service\ProviderConfig;
@@ -33,7 +34,7 @@ class AdminController extends Controller {
 	 */
 	public function save(string $provider, string $clientId = '', #[SensitiveParameter] string $clientSecret = ''): JSONResponse {
 		$impl = $this->registry->get($provider);
-		if ($impl === null) {
+		if ($impl === null || ($impl instanceof ICredentialProvider && !$impl instanceof IGatewayProvider)) {
 			return new JSONResponse([], Http::STATUS_NOT_FOUND);
 		}
 		$this->config->setClientId($provider, $clientId);
@@ -41,7 +42,7 @@ class AdminController extends Controller {
 			$this->config->setClientSecret($provider, $clientSecret);
 		}
 		$answer = ['status' => 'ok'];
-		if ($impl instanceof ICredentialProvider) {
+		if ($impl instanceof IGatewayProvider) {
 			// Tell the administrator at once whether the gateway answers.
 			try {
 				$answer['gateway'] = 'ok';

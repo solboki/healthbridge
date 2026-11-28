@@ -21,6 +21,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 class CredentialControllerTest extends TestCase {
+	/** Stand-in for Renpho, when a test needs one. */
+	private ?\OCA\HealthBridge\Provider\Renpho\RenphoProvider $renpho = null;
 	private GarminProvider&MockObject $garmin;
 	private SyncService&MockObject $sync;
 	private LoggerInterface&MockObject $logger;
@@ -49,7 +51,7 @@ class CredentialControllerTest extends TestCase {
 		$time->method('getTime')->willReturnCallback(fn (): int => $this->now);
 
 		return new CredentialController(
-			$this->createMock(IRequest::class), $userId, new ProviderRegistry($withings, $this->garmin),
+			$this->createMock(IRequest::class), $userId, new ProviderRegistry($withings, $this->garmin, $this->renpho ?? new \OCA\HealthBridge\Provider\Renpho\RenphoProvider($this->createMock(\OCP\Http\Client\IClientService::class), $this->createMock(\Psr\Log\LoggerInterface::class))),
 			$this->sync, $session, $time, $this->logger,
 		);
 	}

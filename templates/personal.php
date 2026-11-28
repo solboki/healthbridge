@@ -28,6 +28,8 @@
 				<span class="healthbridge-state">
 					<?php if ($provider['status'] === 'reconnect'): ?>
 						<?php p($l->t('Access was withdrawn. Please connect again.')); ?>
+					<?php elseif ($provider['status'] === 'paused'): ?>
+						<?php p($l->t('On hold: you signed in to the app of %s, which ended the session kept here. Health Bridge signs in again by itself tonight. It will sign the app out.', [$provider['name']])); ?>
 					<?php elseif ($provider['lastSync'] > 0): ?>
 						<?php p($l->t('Last synchronization: %s', [$l->l('datetime', $provider['lastSync'])])); ?>
 					<?php else: ?>
@@ -57,7 +59,15 @@
 					  data-login-url="<?php p($provider['loginUrl']); ?>"
 					  data-code-url="<?php p($provider['codeUrl']); ?>">
 					<p class="settings-hint">
-						<?php p($l->t('%s offers no official access for individuals. Health Bridge signs in the way the app of the manufacturer does, with your e-mail and your password. They are used once and never stored; only the session is kept, encrypted. This access is unofficial: it may stop working without notice.', [$provider['name']])); ?>
+						<?php if ($provider['keepsPassword']): ?>
+							<?php p($l->t('%s offers no official access for individuals. Health Bridge signs in the way the app of the manufacturer does, with your e-mail and your password. This access is unofficial: it may stop working without notice.', [$provider['name']])); ?>
+							<br>
+							<?php p($l->t('%s accepts one device at a time: each time Health Bridge signs in, the app is signed out on your tablet or phone, and you sign in to it again before your next measure. To spare you, Health Bridge only signs in again at night, or when you click "Synchronize now".', [$provider['name']])); ?>
+							<br>
+							<?php p($l->t('For that, your password is kept on this server, encrypted. Use a password that serves for nothing else.')); ?>
+						<?php else: ?>
+							<?php p($l->t('%s offers no official access for individuals. Health Bridge signs in the way the app of the manufacturer does, with your e-mail and your password. They are used once and never stored; only the session is kept, encrypted. This access is unofficial: it may stop working without notice.', [$provider['name']])); ?>
+						<?php endif; ?>
 					</p>
 					<div class="healthbridge-signin-step" data-step="login">
 						<p>

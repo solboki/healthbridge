@@ -41,7 +41,7 @@ class ConnectionController extends Controller {
 			return new JSONResponse(['status' => 'not_connected'], Http::STATUS_NOT_FOUND);
 		}
 		try {
-			$changed = $this->syncService->sync($connection);
+			$changed = $this->syncService->sync($connection, true);
 		} catch (ProviderException $e) {
 			return new JSONResponse(['status' => $connection->getLastStatus()], Http::STATUS_BAD_GATEWAY);
 		}

@@ -23,6 +23,8 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../template_functions.php';
 
 class PageControllerTest extends TestCase {
+	/** Stand-in for Renpho, when a test needs one. */
+	private ?\OCA\HealthBridge\Provider\Renpho\RenphoProvider $renpho = null;
 	/** 27 November 2026, 17:00 UTC. */
 	private const NOW = 1795798800;
 
@@ -52,7 +54,7 @@ class PageControllerTest extends TestCase {
 		);
 
 		return new PageController(
-			$this->createMock(IRequest::class), $userId, $this->measures, $this->workouts, new ProviderRegistry($withings, $garmin),
+			$this->createMock(IRequest::class), $userId, $this->measures, $this->workouts, new ProviderRegistry($withings, $garmin, $this->renpho ?? new \OCA\HealthBridge\Provider\Renpho\RenphoProvider($this->createMock(\OCP\Http\Client\IClientService::class), $this->createMock(\Psr\Log\LoggerInterface::class))),
 			$time, $zone, $this->l10n, $this->createMock(IURLGenerator::class),
 		);
 	}

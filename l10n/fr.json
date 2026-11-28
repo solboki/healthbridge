@@ -264,6 +264,27 @@
     "The file is too large." : "Le fichier est trop volumineux.",
     "No measure that can be used was found in this file." : "Aucune mesure utilisable n'a été trouvée dans ce fichier.",
     "The import was interrupted. Please send the file again." : "L'import a été interrompu. Envoyez de nouveau le fichier.",
-    "The import failed." : "L'import a échoué."
+    "The import failed." : "L'import a échoué.",
+    "On hold: you signed in to the app of %s, which ended the session kept here. Health Bridge signs in again by itself tonight. It will sign the app out." : "En attente : vous vous êtes connecté à l'application %s, ce qui a fermé la session gardée ici. Health Bridge se reconnectera tout seul cette nuit. L'application sera alors déconnectée.",
+    "%s offers no official access for individuals. Health Bridge signs in the way the app of the manufacturer does, with your e-mail and your password. This access is unofficial: it may stop working without notice." : "%s ne propose pas d'accès officiel aux particuliers. Health Bridge se connecte comme le fait l'application du fabricant, avec votre e-mail et votre mot de passe. Cet accès n'est pas officiel : il peut cesser de fonctionner sans prévenir.",
+    "%s accepts one device at a time: each time Health Bridge signs in, the app is signed out on your tablet or phone, and you sign in to it again before your next measure. To spare you, Health Bridge only signs in again at night, or when you click \"Synchronize now\"." : "%s n'accepte qu'un appareil à la fois : chaque fois que Health Bridge se connecte, l'application est déconnectée sur votre tablette ou votre téléphone, et vous vous y reconnectez avant votre prochaine mesure. Pour vous gêner le moins possible, Health Bridge ne se reconnecte que la nuit, ou quand vous cliquez sur « Synchroniser maintenant ».",
+    "For that, your password is kept on this server, encrypted. Use a password that serves for nothing else." : "Pour cela, votre mot de passe est gardé sur ce serveur, chiffré. Utilisez un mot de passe qui ne sert à rien d'autre.",
+    "Body measurements" : "Mensurations",
+    "Neck circumference" : "Tour de cou",
+    "Shoulder circumference" : "Tour d'épaules",
+    "Chest circumference" : "Tour de poitrine",
+    "Waist circumference" : "Tour de taille",
+    "Abdomen circumference" : "Tour de ventre",
+    "Hip circumference" : "Tour de hanches",
+    "Arm circumference" : "Tour de bras",
+    "Left arm circumference" : "Tour de bras gauche",
+    "Right arm circumference" : "Tour de bras droit",
+    "Thigh circumference" : "Tour de cuisse",
+    "Left thigh circumference" : "Tour de cuisse gauche",
+    "Right thigh circumference" : "Tour de cuisse droite",
+    "Calf circumference" : "Tour de mollet",
+    "Left calf circumference" : "Tour de mollet gauche",
+    "Right calf circumference" : "Tour de mollet droit",
+    "Waist-to-hip ratio" : "Rapport taille-hanches"
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

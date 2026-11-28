@@ -27,7 +27,15 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 class SyncServiceTest extends TestCase {
+	/** Stand-in for Renpho, when a test needs one. */
+	private ?\OCA\HealthBridge\Provider\Renpho\RenphoProvider $renpho = null;
 	private const NOW = 2_000_000;
+
+	/** 15 June 2026: half past three at night, then two in the afternoon, in Paris. */
+	private const NIGHT = 1781487000;
+	private const AFTERNOON = 1781524800;
+
+	private int $now = self::NOW;
 
 	private WithingsProvider&MockObject $provider;
 	private GarminProvider&MockObject $garmin;
@@ -57,16 +65,21 @@ class SyncServiceTest extends TestCase {
 		$crypto->method('decrypt')->willReturnCallback(static fn (string $v): string => substr($v, 4, -1));
 
 		$time = $this->createMock(ITimeFactory::class);
-		$time->method('getTime')->willReturn(self::NOW);
+		$time->method('getTime')->willReturnCallback(fn (): int => $this->now);
+		$this->renpho = $this->createMock(\OCA\HealthBridge\Provider\Renpho\RenphoProvider::class);
+		$this->renpho->method('getId')->willReturn('renpho');
+		$userConfig = $this->createMock(\OCP\Config\IUserConfig::class);
+		$userConfig->method('getValueString')->willReturn('Europe/Paris');
 
 		$this->service = new SyncService(
-			new ProviderRegistry($this->provider, $this->garmin),
+			new ProviderRegistry($this->provider, $this->garmin, $this->renpho ?? new \OCA\HealthBridge\Provider\Renpho\RenphoProvider($this->createMock(\OCP\Http\Client\IClientService::class), $this->createMock(\Psr\Log\LoggerInterface::class))),
 			$this->connections,
 			$this->measures,
 			$this->workouts,
 			new TokenVault($crypto),
 			$time,
 			$this->logger,
+			$userConfig,
 		);
 	}
 
@@ -265,5 +278,98 @@ class SyncServiceTest extends TestCase {
 			self::assertSame('reconnect', $connection->getLastStatus());
 			self::assertSame(500, $connection->getSyncCursor());
 		}
+	}
+
+	private function renphoConnection(string $status = 'ok'): Connection {
+		$connection = new Connection();
+		$connection->setUserId('alice');
+		$connection->setProvider('renpho');
+		$connection->setAccessToken('enc(old-session)');
+		$connection->setRefreshToken('enc(kept-sign-in)');
+		$connection->setExpiresAt(4102444800);
+		$connection->setSyncCursor(0);
+		$connection->setLastStatus($status);
+		return $connection;
+	}
+
+	public function testASessionEndedElsewhereWaitsForTheNight(): void {
+		$this->now = self::AFTERNOON;
+		$connection = $this->renphoConnection();
+		$this->renpho->expects(self::once())->method('fetchMeasures')
+			->willThrowException(new ProviderException('ended', ProviderException::SESSION_ENDED));
+		// Signing in again now would sign the user out of the app in the middle of the day.
+		$this->renpho->expects(self::never())->method('refresh');
+		$this->logger->expects(self::never())->method('warning');
+
+		self::assertSame(0, $this->service->sync($connection));
+		self::assertSame('paused', $connection->getLastStatus());
+		// Nothing more is asked until the night.
+		self::assertSame(0, $this->service->sync($connection));
+	}
+
+	public function testAtNightTheSessionIsOpenedAgainAndTheFetchRepeated(): void {
+		$this->now = self::NIGHT;
+		$connection = $this->renphoConnection('paused');
+		$calls = [];
+		$this->renpho->expects(self::exactly(2))->method('fetchMeasures')->willReturnCallback(
+			static function (string $token) use (&$calls): FetchResult {
+				$calls[] = $token;
+				if ($token === 'old-session') {
+					throw new ProviderException('ended', ProviderException::SESSION_ENDED);
+				}
+				return new FetchResult([new MeasurePoint('girth:1000', 'girth_waist', 82.5, 'cm', 1000)], 0);
+			},
+		);
+		$this->renpho->expects(self::once())->method('refresh')->with('kept-sign-in')
+			->willReturn(new TokenSet('new-session', 'kept-sign-in', 4102444800));
+		$this->measures->method('indexForProvider')->willReturn([]);
+		$this->measures->expects(self::once())->method('insert')->willReturnArgument(0);
+
+		self::assertSame(1, $this->service->sync($connection));
+		self::assertSame(['old-session', 'new-session'], $calls);
+		self::assertSame('enc(new-session)', $connection->getAccessToken());
+		self::assertSame('ok', $connection->getLastStatus());
+	}
+
+	public function testOnRequestTheSessionIsOpenedAgainAtAnyHour(): void {
+		$this->now = self::AFTERNOON;
+		$connection = $this->renphoConnection('paused');
+		$this->renpho->method('fetchMeasures')->willReturnCallback(
+			static fn (string $token): FetchResult => $token === 'old-session'
+				? throw new ProviderException('ended', ProviderException::SESSION_ENDED)
+				: new FetchResult([], 0),
+		);
+		$this->renpho->expects(self::once())->method('refresh')->willReturn(new TokenSet('new-session', 'kept-sign-in', 4102444800));
+		$this->measures->method('indexForProvider')->willReturn([]);
+
+		self::assertSame(0, $this->service->sync($connection, true));
+		self::assertSame('ok', $connection->getLastStatus());
+	}
+
+	public function testAPasswordRefusedAtNightAsksTheUserToSignInAgain(): void {
+		$this->now = self::NIGHT;
+		$connection = $this->renphoConnection();
+		$this->renpho->method('fetchMeasures')->willThrowException(new ProviderException('ended', ProviderException::SESSION_ENDED));
+		$this->renpho->expects(self::once())->method('refresh')
+			->willThrowException(new ProviderException('refused', ProviderException::AUTH_REVOKED));
+
+		try {
+			$this->service->sync($connection);
+			self::fail('The refusal must be reported');
+		} catch (ProviderException $e) {
+			self::assertSame(ProviderException::AUTH_REVOKED, $e->getCode());
+		}
+		self::assertSame('reconnect', $connection->getLastStatus());
+	}
+
+	public function testASessionThatEndsAgainRightAwayIsNotOpenedAThirdTime(): void {
+		$this->now = self::NIGHT;
+		$connection = $this->renphoConnection();
+		$this->renpho->expects(self::exactly(2))->method('fetchMeasures')
+			->willThrowException(new ProviderException('ended', ProviderException::SESSION_ENDED));
+		$this->renpho->expects(self::once())->method('refresh')->willReturn(new TokenSet('new-session', 'kept-sign-in', 4102444800));
+
+		$this->expectException(ProviderException::class);
+		$this->service->sync($connection);
 	}
 }

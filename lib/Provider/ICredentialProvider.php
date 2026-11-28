@@ -10,9 +10,9 @@ use SensitiveParameter;
 
 /**
  * A source without an open API: the user signs in from Health Bridge with
- * the e-mail and password of the brand account. Health Bridge hands them to
- * a gateway and never stores them; only the resulting session is kept,
- * encrypted like any other token.
+ * the e-mail and password of the brand account. Unless keepsPassword() says
+ * otherwise they are used once and never stored; only the resulting session
+ * is kept, encrypted like any other token.
  */
 interface ICredentialProvider extends IProvider {
 	/**
@@ -29,10 +29,9 @@ interface ICredentialProvider extends IProvider {
 	public function completeLogin(#[SensitiveParameter] string $pendingState, #[SensitiveParameter] string $code): TokenSet;
 
 	/**
-	 * Check that the gateway answers and accepts the secret.
-	 *
-	 * @return string version of the gateway
-	 * @throws ProviderException
+	 * True when Health Bridge keeps the password, encrypted, to sign in again
+	 * on its own. Needed for a brand that ends the session whenever the user
+	 * signs in elsewhere. The sign-in form tells the user so.
 	 */
-	public function checkGateway(): string;
+	public function keepsPassword(): bool;
 }

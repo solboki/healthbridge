@@ -17,6 +17,12 @@ class ProviderException extends Exception {
 	public const NOT_CONFIGURED = 3;
 	public const UNEXPECTED = 4;
 
+	/**
+	 * The brand ended the session because the user signed in elsewhere. The
+	 * provider can sign in again by itself: see SyncService.
+	 */
+	public const SESSION_ENDED = 5;
+
 	/** Set when the provider renewed the session before failing: it must still be saved. */
 	public ?TokenSet $rotatedTokens = null;
 }

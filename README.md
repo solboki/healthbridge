@@ -41,9 +41,21 @@ Une fois la passerelle lancée et déclarée dans l'administration, chaque utili
 
 L'historique Garmin est importé progressivement : les jours récents d'abord, puis 14 jours de plus à chaque synchronisation.
 
+## Connexion de Renpho (mètre ruban connecté)
+
+Health Bridge lit les mensurations prises avec le mètre ruban Renpho : tours de cou, d'épaules, de poitrine, de taille, de ventre, de hanches, de bras, de cuisses et de mollets, et le rapport taille-hanches. Il n'y a rien à installer ni à configurer dans l'administration : chaque utilisateur se connecte depuis ses Paramètres personnels, avec l'e-mail et le mot de passe de son compte Renpho. Un compte créé avec « Se connecter avec Apple » ou « avec Google » n'a pas de mot de passe et ne peut pas être lu.
+
+Trois choses à savoir avant de l'activer :
+
+- **L'accès n'est pas officiel.** Renpho ne propose pas d'accès ouvert. Health Bridge parle aux serveurs de Renpho comme le fait l'app Renpho Health, d'après le travail de bénévoles (projet `renpho-api`). Renpho peut le rendre inopérant sans préavis.
+- **Renpho n'accepte qu'un appareil à la fois.** Quand Health Bridge se connecte, l'app est déconnectée sur votre tablette ou votre téléphone. Quand vous vous reconnectez à l'app, c'est la session de Health Bridge qui prend fin. La source passe alors « en attente », et Health Bridge ne se reconnecte que la nuit suivante, entre 2 h et 5 h (fuseau horaire de votre compte Nextcloud), ou tout de suite si vous cliquez sur « Synchroniser maintenant ». En pratique : vous vous reconnectez à l'app avant chaque séance de mesures, et vos mensurations arrivent dans Nextcloud la nuit suivante.
+- **Votre mot de passe Renpho est gardé sur le serveur**, chiffré comme les jetons d'accès, pour permettre cette reconnexion. Utilisez un mot de passe qui ne sert à rien d'autre.
+
+La balance Renpho n'est pas lue par cette voie : son historique s'importe en fichier CSV (voir ci-dessous).
+
 ## Importer un fichier
 
-Certaines données ne peuvent pas être lues chez un fabricant. Apple Santé garde tout dans le téléphone, et Renpho n'offre pas d'accès ouvert. Pour elles, Health Bridge lit un fichier que vous lui envoyez, depuis vos Paramètres personnels, section « Données de santé », rubrique « Importer un fichier ».
+Certaines données ne peuvent pas être lues chez un fabricant. Apple Santé garde tout dans le téléphone, et les pesées d'une balance Renpho ne sont pas lues par la connexion décrite plus haut. Pour elles, Health Bridge lit un fichier que vous lui envoyez, depuis vos Paramètres personnels, section « Données de santé », rubrique « Importer un fichier ».
 
 - **Apple Santé** : dans l'app Santé, touchez votre photo, puis « Exporter toutes les données de santé ». Envoyez le fichier `export.zip` tel quel.
 - **Renpho** : dans l'app Renpho, exportez vos pesées au format CSV.
@@ -107,6 +119,7 @@ Ce qui est en place :
 - L'application ne demande à Withings que deux droits de lecture : les mesures (`user.metrics`), l'activité et le sommeil (`user.activity`).
 - Les jetons d'accès sont chiffrés en base avec le secret de l'instance. Le secret client l'est aussi, ainsi que la session Garmin.
 - Le mot de passe Garmin n'est jamais enregistré : il traverse le serveur une fois, à la connexion.
+- Le mot de passe Renpho, lui, est enregistré, chiffré avec le secret de l'instance : Renpho ferme la session à chaque connexion depuis l'app, et il faut pouvoir la rouvrir. C'est la seule exception.
 - Aucun jeton, aucun secret et aucune mesure n'est écrit dans les journaux.
 - Chaque requête sur les mesures est limitée à un seul utilisateur. Il n'existe aucune lecture transversale.
 - La suppression d'un compte Nextcloud supprime ses jetons et ses mesures.
@@ -131,7 +144,7 @@ Les limites à connaître :
 
 ## Ajouter un fabricant
 
-Écrivez une classe qui implémente `lib/Provider/IOAuthProvider.php` (le fabricant offre une API ouverte, comme Withings) ou `lib/Provider/ICredentialProvider.php` (connexion par e-mail et mot de passe à travers une passerelle, comme Garmin), puis déclarez-la dans `lib/Provider/ProviderRegistry.php`. Le reste (stockage, synchronisation, API, export) est commun.
+Écrivez une classe qui implémente `lib/Provider/IOAuthProvider.php` (le fabricant offre une API ouverte, comme Withings) ou `lib/Provider/ICredentialProvider.php` (connexion par e-mail et mot de passe : directement, comme Renpho, ou à travers une passerelle avec `IGatewayProvider`, comme Garmin), puis déclarez-la dans `lib/Provider/ProviderRegistry.php`. Le reste (stockage, synchronisation, API, export) est commun.
 
 ## Développement
 

@@ -6,6 +6,7 @@ namespace OCA\HealthBridge\Settings;
 
 use OCA\HealthBridge\AppInfo\Application;
 use OCA\HealthBridge\Provider\ICredentialProvider;
+use OCA\HealthBridge\Provider\IGatewayProvider;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Service\ProviderConfig;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -24,6 +25,10 @@ class Admin implements ISettings {
 	public function getForm(): TemplateResponse {
 		$providers = [];
 		foreach ($this->registry->all() as $id => $provider) {
+			if ($provider instanceof ICredentialProvider && !$provider instanceof IGatewayProvider) {
+				// Reached directly with the account of each user: nothing to set up here.
+				continue;
+			}
 			$providers[] = [
 				'id' => $id,
 				'name' => $provider->getName(),
@@ -32,7 +37,7 @@ class Admin implements ISettings {
 				'hasSecret' => $this->config->getClientSecret($id) !== '',
 				// A source without an open API is reached through a gateway:
 				// the two fields then hold its address and its secret.
-				'gateway' => $provider instanceof ICredentialProvider,
+				'gateway' => $provider instanceof IGatewayProvider,
 				'callbackUrl' => $this->urlGenerator->linkToRouteAbsolute('healthbridge.oauth.callback', ['provider' => $id]),
 				'saveUrl' => $this->urlGenerator->linkToRoute('healthbridge.admin.save', ['provider' => $id]),
 			];

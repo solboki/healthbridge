@@ -25,9 +25,11 @@ use Throwable;
 /**
  * Sign-in with e-mail and password, for sources without an open API.
  *
- * The password only passes through: it goes to the gateway and is never
- * stored or logged. Both actions keep the CSRF protection of Nextcloud and
- * are rate limited, to protect the account at the brand as well.
+ * The password is never logged. It only passes through, except for a
+ * provider whose keepsPassword() is true: that one hands it back inside the
+ * tokens, to be stored encrypted like them. Both actions keep the CSRF
+ * protection of Nextcloud and are rate limited, to protect the account at
+ * the brand as well.
  */
 class CredentialController extends Controller {
 	private const SESSION_KEY = 'healthbridge.credentials';

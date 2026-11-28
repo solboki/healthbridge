@@ -24,11 +24,13 @@ require_once __DIR__ . '/../template_functions.php';
  * Version 0.1.2 broke this page and no test noticed.
  */
 class PersonalTemplateTest extends TestCase {
+	/** Stand-in for Renpho, when a test needs one. */
+	private ?\OCA\HealthBridge\Provider\Renpho\RenphoProvider $renpho = null;
 	/** @var array<string, mixed> */
 	private array $importStatus = ['status' => 'none'];
 	private string $html = '';
 
-	private function render(string $scopes, bool $garminConfigured = false, ?string $garminStatus = null): string {
+	private function render(string $scopes, bool $garminConfigured = false, ?string $garminStatus = null, ?string $renphoStatus = null): string {
 		$summary = [];
 		foreach (MeasureType::UNITS as $type => $unit) {
 			$summary[$type] = ['count' => 3, 'first' => 1700000000, 'last' => 1795600000, 'value' => 25320.0, 'unit' => $unit];
@@ -48,8 +50,18 @@ class PersonalTemplateTest extends TestCase {
 			$garminConnection->setLastStatus($garminStatus);
 			$garminConnection->setLastSync(1795600000);
 		}
+		$renphoConnection = null;
+		if ($renphoStatus !== null) {
+			$renphoConnection = new \OCA\HealthBridge\Db\Connection();
+			$renphoConnection->setLastStatus($renphoStatus);
+			$renphoConnection->setLastSync(1795600000);
+		}
 		$connections->method('findForUser')->willReturnCallback(
-			static fn (string $user, string $id) => $id === 'withings' ? $connection : $garminConnection,
+			static fn (string $user, string $id) => match ($id) {
+				'withings' => $connection,
+				'garmin' => $garminConnection,
+				default => $renphoConnection,
+			},
 		);
 
 		$provider = $this->createMock(WithingsProvider::class);
@@ -68,11 +80,11 @@ class PersonalTemplateTest extends TestCase {
 		$urls->method('linkToRoute')->willReturn('/some/url');
 		$urls->method('getAbsoluteURL')->willReturn('https://cloud.example/api');
 
-		$measures->method('countByProvider')->willReturn(['withings' => 40, 'apple_health' => 1234]);
+		$measures->method('countByProvider')->willReturn(['withings' => 40, 'apple_health' => 1234, 'renpho' => $renphoStatus === null ? 0 : 77]);
 		$imports = $this->createMock(ImportService::class);
 		$imports->method('status')->willReturn($this->importStatus);
 
-		$_ = (new Personal('alice', new ProviderRegistry($provider, $garmin), $connections, $measures, $urls, $imports))->parameters();
+		$_ = (new Personal('alice', new ProviderRegistry($provider, $garmin, $this->renpho ?? new \OCA\HealthBridge\Provider\Renpho\RenphoProvider($this->createMock(\OCP\Http\Client\IClientService::class), $this->createMock(\Psr\Log\LoggerInterface::class))), $connections, $measures, $urls, $imports))->parameters();
 
 		$french = json_decode((string)file_get_contents(__DIR__ . '/../../l10n/fr.json'), true)['translations'];
 		$l = $this->createMock(IL10N::class);
@@ -120,21 +132,23 @@ class PersonalTemplateTest extends TestCase {
 	}
 
 	public function testGarminShowsASignInFormOnlyWhenItMakesSense(): void {
-		$notSetUp = $this->render('user.metrics,user.activity');
+		// What stands before the line of Renpho, which always offers to sign in.
+		$upToGarmin = static fn (string $text): string => substr($text, 0, (int)strpos($text, ' Renpho Non connecté.'));
+		$notSetUp = $upToGarmin($this->render('user.metrics,user.activity'));
 		self::assertStringContainsString('Garmin Pas encore configuré', $notSetUp);
 		self::assertStringNotContainsString('Se connecter', $notSetUp);
 
-		$ready = $this->render('user.metrics,user.activity', true);
+		$ready = $upToGarmin($this->render('user.metrics,user.activity', true));
 		self::assertStringContainsString('Garmin Non connecté.', $ready);
 		self::assertStringContainsString('Garmin ne propose pas d&#039;accès officiel', $ready);
 		self::assertStringContainsString('E-mail de votre compte Garmin', $ready);
 		self::assertStringContainsString('Se connecter', $ready);
 
-		$connected = $this->render('user.metrics,user.activity', true, 'ok');
+		$connected = $upToGarmin($this->render('user.metrics,user.activity', true, 'ok'));
 		self::assertStringNotContainsString('Se connecter', $connected);
 		self::assertSame(2, substr_count($connected, 'Synchroniser maintenant'));
 
-		$ended = $this->render('user.metrics,user.activity', true, 'reconnect');
+		$ended = $upToGarmin($this->render('user.metrics,user.activity', true, 'reconnect'));
 		self::assertStringContainsString('La session a pris fin', $ended);
 		self::assertStringContainsString('Se connecter', $ended);
 		self::assertSame(1, substr_count($ended, 'Synchroniser maintenant'));
@@ -162,5 +176,21 @@ class PersonalTemplateTest extends TestCase {
 		self::assertStringContainsString('data-import-sending="Envoi du fichier : {percent} %"', $this->html);
 		self::assertStringContainsString('data-import-error-unknown_format=', $this->html);
 		self::assertStringContainsString('Supprimer les mesures importées de Apple Santé ?', html_entity_decode($this->html, ENT_QUOTES));
+	}
+
+	public function testRenphoSaysThatThePasswordIsKeptAndThatTheAppIsSignedOut(): void {
+		$text = $this->render('user.metrics,user.activity');
+		$renpho = substr($text, (int)strpos($text, ' Renpho Non connecté.'), 1400);
+		self::assertStringContainsString('votre mot de passe est gardé sur ce serveur, chiffré', $renpho);
+		self::assertStringContainsString('l&#039;application est déconnectée sur votre tablette', $renpho);
+		self::assertStringNotContainsString('jamais conservés', $renpho);
+		self::assertStringContainsString('E-mail de votre compte Renpho', $renpho);
+
+		$onHold = $this->render('user.metrics,user.activity', false, null, 'paused');
+		self::assertStringContainsString('Renpho En attente : vous vous êtes connecté à l&#039;application Renpho', $onHold);
+		self::assertStringNotContainsString('E-mail de votre compte Renpho', $onHold);
+		self::assertSame(2, substr_count($onHold, 'Synchroniser maintenant'));
+		// Connected: its measures are erased from its own line, not as an imported file.
+		self::assertStringNotContainsString('Renpho Mesures importées', $onHold);
 	}
 }

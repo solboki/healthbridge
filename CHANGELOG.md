@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+- Renpho as a connected source: the body measurements taken with the smart tape measure (neck, shoulders, chest, waist, abdomen, hips, arms, thighs, calves, waist-to-hip ratio). The scale is not read this way: its history still comes in as a CSV file.
+- Renpho is reached directly from Nextcloud, the way the Renpho Health app does: no gateway and nothing for the administrator to set up. This access is unofficial; what is known about it comes from the renpho-api project.
+- Renpho allows one session per account. Signing in from Health Bridge signs the app out, and signing in to the app ends the session kept here. The password is therefore kept, encrypted like a token, and Health Bridge signs in again by itself, but only between 2 and 5 at night (time zone of the user) or when the user clicks "Synchronize now". Meanwhile the source reads "on hold" and no request is sent.
+- 16 new measure types (`girth_*` in centimetres, `waist_hip_ratio`) and a new group on the charts page: "Body measurements".
+- A value given in another unit than the centimetre is left out and counted in the log, rather than guessed.
+- For developers: `IGatewayProvider` now carries `checkGateway()`; `ICredentialProvider` gains `keepsPassword()`; `ProviderException::SESSION_ENDED`.
+
 ## 0.7.0
 
 - Import of a file, from the personal settings: the export of the Apple Health app (`export.zip` or its XML file) and the CSV file of the Renpho app. The kind of file is recognized by its content.
