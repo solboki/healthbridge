@@ -2,7 +2,7 @@
 
 Health Bridge est une application Nextcloud. Elle rapatrie chez vous les mesures de vos appareils de santé connectés, puis vous laisse les brancher sur les outils de votre choix.
 
-Cette version 0.6.0 est une version de jeunesse. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, stress, réserve d'énergie, variabilité cardiaque, forme, séances de sport, pesées). Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
+Cette version 0.7.0 est une version de jeunesse. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, stress, réserve d'énergie, variabilité cardiaque, forme, séances de sport, pesées). Elle sait aussi importer un fichier : l'export de l'app Santé d'Apple et le fichier CSV de l'app Renpho. Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
 
 ## Le principe
 
@@ -40,6 +40,24 @@ Garmin ne propose pas d'accès officiel aux particuliers. Health Bridge passe pa
 Une fois la passerelle lancée et déclarée dans l'administration, chaque utilisateur se connecte depuis ses Paramètres personnels avec l'e-mail et le mot de passe de son compte Garmin, puis un code de vérification si Garmin en envoie un.
 
 L'historique Garmin est importé progressivement : les jours récents d'abord, puis 14 jours de plus à chaque synchronisation.
+
+## Importer un fichier
+
+Certaines données ne peuvent pas être lues chez un fabricant. Apple Santé garde tout dans le téléphone, et Renpho n'offre pas d'accès ouvert. Pour elles, Health Bridge lit un fichier que vous lui envoyez, depuis vos Paramètres personnels, section « Données de santé », rubrique « Importer un fichier ».
+
+- **Apple Santé** : dans l'app Santé, touchez votre photo, puis « Exporter toutes les données de santé ». Envoyez le fichier `export.zip` tel quel.
+- **Renpho** : dans l'app Renpho, exportez vos pesées au format CSV.
+
+Le fichier est envoyé par morceaux, lu sur votre serveur, puis effacé. Un gros fichier est lu par une tâche de fond de Nextcloud : comptez quelques minutes. Renvoyer le même fichier, ou un export plus récent, n'ajoute rien en double.
+
+Ce qu'il faut savoir sur Apple Santé :
+
+- Le fichier contient des millions de lignes. Health Bridge les ramène à ce que donnent les autres sources : un total par jour, un sommeil par nuit, les fréquences cardiaques la plus basse, la plus haute et moyenne du jour. Les relevés (poids, tension, température) sont gardés tels quels.
+- Quand le téléphone et la montre ont compté la même journée, la source qui a compté le plus est gardée. C'est une approximation : Apple, lui, mélange les deux heure par heure.
+- Par défaut, ce que Withings et Garmin ont écrit dans Apple Santé est ignoré, puisque Health Bridge le lit déjà à la source. Une case permet de le garder.
+- Le tracé GPS des séances, les électrocardiogrammes et les documents médicaux ne sont pas repris.
+
+Les mesures importées portent la source `apple_health` ou `renpho`. Elles se suppriment source par source, au même endroit.
 
 ## Voir ses données
 
@@ -124,6 +142,7 @@ composer lint      # syntaxe PHP
 composer analyse   # analyse statique
 node tests/js/chartmath.test.js   # calculs des graphiques
 node tests/js/charts.smoke.js     # page des graphiques dans un faux navigateur
+node tests/js/personal.import.js  # envoi d'un fichier dans un faux navigateur
 ```
 
 Le code et ses commentaires sont en anglais, comme le veut l'usage des applications Nextcloud. L'interface est traduite en français (`l10n/`).

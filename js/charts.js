@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	// Colour follows the source, never its rank: a source keeps its colour
 	// whatever else is on the chart. Slots are defined in charts.css.
-	const PROVIDER_SLOTS = { withings: 1, garmin: 2 }
+	const PROVIDER_SLOTS = { withings: 1, garmin: 2, apple_health: 4, renpho: 5 }
 	const OTHER_SLOT = 3
 
 	const locale = (document.documentElement.dataset.locale || document.documentElement.lang || navigator.language || 'en').replace('_', '-')

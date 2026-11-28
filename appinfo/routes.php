@@ -22,6 +22,13 @@ return [
 		['name' => 'connection#purge', 'url' => '/data', 'verb' => 'DELETE'],
 		['name' => 'export#download', 'url' => '/export.{format}', 'verb' => 'GET'],
 
+		// Import of a file (Apple Health, Renpho), sent in pieces.
+		['name' => 'import#start', 'url' => '/imports', 'verb' => 'POST'],
+		['name' => 'import#chunk', 'url' => '/imports/chunk', 'verb' => 'POST'],
+		['name' => 'import#finish', 'url' => '/imports/finish', 'verb' => 'POST'],
+		['name' => 'import#status', 'url' => '/imports/status', 'verb' => 'GET'],
+		['name' => 'import#delete', 'url' => '/imports/{source}', 'verb' => 'DELETE'],
+
 		// Administrator only.
 		['name' => 'admin#save', 'url' => '/admin/providers/{provider}', 'verb' => 'PUT'],
 	],

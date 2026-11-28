@@ -10,6 +10,7 @@ use OCA\HealthBridge\Db\Measure;
 use OCA\HealthBridge\Db\MeasureMapper;
 use OCA\HealthBridge\Db\Workout;
 use OCA\HealthBridge\Db\WorkoutMapper;
+use OCA\HealthBridge\Model\FetchResult;
 use OCA\HealthBridge\Model\MeasurePoint;
 use OCA\HealthBridge\Model\TokenSet;
 use OCA\HealthBridge\Model\WorkoutInfo;
@@ -80,10 +81,7 @@ class SyncService {
 				$accessToken, $connection->getSyncCursor(), self::scopeList($connection->getScopes()),
 			);
 			$this->keepRotatedTokens($connection, $result->rotatedTokens, $accessToken);
-			$changed = $this->measures->transactional(function () use ($connection, $result): int {
-				$this->storeWorkouts($connection, $result->workouts);
-				return $this->store($connection, $result->points);
-			});
+			$changed = $this->storeFetched($connection->getUserId(), $connection->getProvider(), $result);
 			$connection->setSyncCursor($result->cursor);
 			$connection->setLastSync($this->time->getTime());
 			$connection->setLastStatus('ok');
@@ -120,12 +118,23 @@ class SyncService {
 	}
 
 	/**
+	 * Store what a source gave, all of it or none of it. A source is a
+	 * provider or a file the user sent.
+	 *
+	 * @return int number of measures added or corrected
+	 */
+	public function storeFetched(string $userId, string $sourceId, FetchResult $result): int {
+		return $this->measures->transactional(function () use ($userId, $sourceId, $result): int {
+			$this->storeWorkouts($userId, $sourceId, $result->workouts);
+			return $this->store($userId, $sourceId, $result->points);
+		});
+	}
+
+	/**
 	 * @param list<MeasurePoint> $points
 	 * @return int number of measures added or corrected
 	 */
-	private function store(Connection $connection, array $points): int {
-		$userId = $connection->getUserId();
-		$providerId = $connection->getProvider();
+	private function store(string $userId, string $providerId, array $points): int {
 		$known = $this->measures->indexForProvider($userId, $providerId);
 		$changed = 0;
 		foreach ($points as $point) {
@@ -167,12 +176,10 @@ class SyncService {
 	 *
 	 * @param list<WorkoutInfo> $workouts
 	 */
-	private function storeWorkouts(Connection $connection, array $workouts): void {
+	private function storeWorkouts(string $userId, string $providerId, array $workouts): void {
 		if ($workouts === []) {
 			return;
 		}
-		$userId = $connection->getUserId();
-		$providerId = $connection->getProvider();
 		$known = $this->workouts->findByExternalIds($userId, $providerId, array_map(static fn (WorkoutInfo $w): string => $w->externalId, $workouts));
 		foreach ($workouts as $info) {
 			$stored = $known[$info->externalId] ?? null;

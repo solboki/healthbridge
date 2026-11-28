@@ -10,6 +10,9 @@ use OCA\HealthBridge\Db\MeasureMapper;
 use OCA\HealthBridge\Model\MeasureType;
 use OCA\HealthBridge\Provider\ICredentialProvider;
 use OCA\HealthBridge\Provider\ProviderRegistry;
+use OCA\HealthBridge\Controller\ImportController;
+use OCA\HealthBridge\Model\ImportSource;
+use OCA\HealthBridge\Service\ImportService;
 use OCA\HealthBridge\Service\SyncService;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IURLGenerator;
@@ -23,6 +26,7 @@ class Personal implements ISettings {
 		private ConnectionMapper $connections,
 		private MeasureMapper $measures,
 		private IURLGenerator $urlGenerator,
+		private ImportService $imports,
 	) {
 	}
 
@@ -81,8 +85,31 @@ class Personal implements ISettings {
 		}
 		usort($summary, static fn (array $a, array $b): int => MeasureType::rank($a['type']) <=> MeasureType::rank($b['type']));
 
+		// What came from files, with a way to erase it source by source.
+		$imported = [];
+		$counts = $this->measures->countByProvider($userId);
+		foreach (ImportSource::NAMES as $id => $name) {
+			if (($counts[$id] ?? 0) > 0) {
+				$imported[] = [
+					'id' => $id,
+					'name' => $name,
+					'count' => $counts[$id],
+					'deleteUrl' => $this->urlGenerator->linkToRoute('healthbridge.import.delete', ['source' => $id]),
+				];
+			}
+		}
+
 		return [
 			'providers' => $providers,
+			'imported' => $imported,
+			'import' => [
+				'startUrl' => $this->urlGenerator->linkToRoute('healthbridge.import.start'),
+				'chunkUrl' => $this->urlGenerator->linkToRoute('healthbridge.import.chunk'),
+				'finishUrl' => $this->urlGenerator->linkToRoute('healthbridge.import.finish'),
+				'statusUrl' => $this->urlGenerator->linkToRoute('healthbridge.import.status'),
+				'status' => ImportController::publicStatus($this->imports->status($userId)),
+				'sources' => ImportSource::NAMES,
+			],
 			'summary' => $summary,
 			'purgeUrl' => $this->urlGenerator->linkToRoute('healthbridge.connection.purge'),
 			'csvUrl' => $this->urlGenerator->linkToRoute('healthbridge.export.download', ['format' => 'csv']),

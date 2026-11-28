@@ -6,6 +6,7 @@ namespace OCA\HealthBridge\Controller;
 
 use OCA\HealthBridge\AppInfo\Application;
 use OCA\HealthBridge\Db\MeasureMapper;
+use OCA\HealthBridge\Model\ImportSource;
 use OCA\HealthBridge\Model\MeasureType;
 use OCA\HealthBridge\Model\Sport;
 use OCA\HealthBridge\Provider\ProviderRegistry;
@@ -138,7 +139,7 @@ class PageController extends Controller {
 				// Only a known sport goes through the translator; a name never does.
 				'sport' => Sport::isKnown($workout['sport']) ? $this->l10n->t(Sport::label($workout['sport'])) : Sport::label($workout['sport']),
 				'name' => $workout['name'] ?? '',
-				'source' => $this->registry->get($workout['provider'])?->getName() ?? $workout['provider'],
+				'source' => $this->sourceName($workout['provider']),
 				'duration' => $figure(MeasureType::WORKOUT_DURATION),
 				'distance' => $figure(MeasureType::WORKOUT_DISTANCE),
 				'calories' => $figure(MeasureType::WORKOUT_CALORIES),
@@ -146,6 +147,15 @@ class PageController extends Controller {
 			];
 		}
 		return $list;
+	}
+
+	/** Name of a provider, or of a kind of file the user imported. */
+	private function sourceName(string $id): string {
+		$provider = $this->registry->get($id);
+		if ($provider !== null) {
+			return $provider->getName();
+		}
+		return ImportSource::isKnown($id) ? $this->l10n->t(ImportSource::NAMES[$id]) : $id;
 	}
 
 	/**
@@ -161,7 +171,7 @@ class PageController extends Controller {
 
 		$series = [];
 		foreach ($chart['series'] as $one) {
-			$source = $this->registry->get($one['provider'])?->getName() ?? $one['provider'];
+			$source = $this->sourceName($one['provider']);
 			// Name a series by what tells it apart from the others on the chart.
 			$parts = [];
 			if ($combined) {

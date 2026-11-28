@@ -1,13 +1,15 @@
 /* Health Bridge: charts page.
  *
  * Surfaces and text use the theme of Nextcloud. Series colours are a fixed
- * palette, one slot per source: blue, orange, aqua. Each slot has a step for
+ * palette, one slot per source: blue, orange, aqua, yellow, magenta. Each slot has a step for
  * light surfaces and a step for dark ones.
  */
 .healthbridge-charts {
 	--hb-series-1: #257de0;
 	--hb-series-2: #f47230;
 	--hb-series-3: #00b894;
+	--hb-series-4: #f2a600;
+	--hb-series-5: #ee7fac;
 	--hb-grid: #e7e7e7;
 	--hb-axis: #c2c2c2;
 	--hb-surface: var(--color-main-background, #ffffff);
@@ -26,6 +28,8 @@
 		--hb-series-1: #338ced;
 		--hb-series-2: #e76624;
 		--hb-series-3: #00a888;
+	--hb-series-4: #d28e05;
+	--hb-series-5: #e24d8b;
 		--hb-grid: #303030;
 		--hb-axis: #474747;
 	}
@@ -36,6 +40,8 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 	--hb-series-1: #338ced;
 	--hb-series-2: #e76624;
 	--hb-series-3: #00a888;
+	--hb-series-4: #d28e05;
+	--hb-series-5: #e24d8b;
 	--hb-grid: #303030;
 	--hb-axis: #474747;
 }
@@ -171,12 +177,18 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 .hb-bg-1 { background-color: var(--hb-series-1); }
 .hb-bg-2 { background-color: var(--hb-series-2); }
 .hb-bg-3 { background-color: var(--hb-series-3); }
+.hb-bg-4 { background-color: var(--hb-series-4); }
+.hb-bg-5 { background-color: var(--hb-series-5); }
 .hb-fill-1 { fill: var(--hb-series-1); }
 .hb-fill-2 { fill: var(--hb-series-2); }
 .hb-fill-3 { fill: var(--hb-series-3); }
+.hb-fill-4 { fill: var(--hb-series-4); }
+.hb-fill-5 { fill: var(--hb-series-5); }
 .hb-stroke-1 { stroke: var(--hb-series-1); }
 .hb-stroke-2 { stroke: var(--hb-series-2); }
 .hb-stroke-3 { stroke: var(--hb-series-3); }
+.hb-stroke-4 { stroke: var(--hb-series-4); }
+.hb-stroke-5 { stroke: var(--hb-series-5); }
 
 .hb-plot {
 	position: relative;

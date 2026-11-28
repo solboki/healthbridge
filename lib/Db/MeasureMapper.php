@@ -148,6 +148,25 @@ class MeasureMapper extends QBMapper {
 	}
 
 	/**
+	 * @return array<string, int> number of measures per source
+	 */
+	public function countByProvider(string $userId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('provider')
+			->selectAlias($qb->func()->count('id'), 'total')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->groupBy('provider');
+		$result = $qb->executeQuery();
+		$counts = [];
+		while ($row = $result->fetch()) {
+			$counts[(string)$row['provider']] = (int)$row['total'];
+		}
+		$result->closeCursor();
+		return $counts;
+	}
+
+	/**
 	 * What the user holds for each type: how many readings, over which
 	 * period, and the most recent value.
 	 *

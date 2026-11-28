@@ -82,6 +82,47 @@
 		</div>
 	<?php endforeach; ?>
 
+	<h3><?php p($l->t('Import a file')); ?></h3>
+	<p class="settings-hint">
+		<?php p($l->t('For what cannot be fetched from a manufacturer. Two kinds of files are read: the export of the Apple Health app (export.zip) and the CSV file of the Renpho app.')); ?>
+		<?php p($l->t('The file is read on your server, then erased. Only the measures are kept.')); ?>
+	</p>
+	<?php
+	$sourceNames = [];
+	foreach ($_['import']['sources'] as $id => $name) {
+		$sourceNames[$id] = $l->t($name);
+	}
+	?>
+	<form class="healthbridge-import" novalidate
+		  data-start-url="<?php p($_['import']['startUrl']); ?>"
+		  data-chunk-url="<?php p($_['import']['chunkUrl']); ?>"
+		  data-finish-url="<?php p($_['import']['finishUrl']); ?>"
+		  data-status-url="<?php p($_['import']['statusUrl']); ?>"
+		  data-status="<?php p(json_encode($_['import']['status'])); ?>"
+		  data-sources="<?php p(json_encode($sourceNames)); ?>">
+		<p>
+			<label for="hb-import-file"><?php p($l->t('File to import')); ?></label><br>
+			<input type="file" id="hb-import-file" name="file" accept=".zip,.xml,.csv,application/zip,text/csv,text/xml">
+		</p>
+		<p>
+			<input type="checkbox" class="checkbox" id="hb-import-skip" name="skip" checked>
+			<label for="hb-import-skip"><?php p($l->t('Apple Health: leave out what Withings and Garmin wrote into it (already read at the source)')); ?></label>
+		</p>
+		<button type="submit" class="primary"><?php p($l->t('Import')); ?></button>
+		<p class="healthbridge-import-state" role="status" hidden></p>
+	</form>
+	<?php foreach ($_['imported'] as $source): ?>
+		<div class="healthbridge-provider">
+			<strong><?php p($l->t($source['name'])); ?></strong>
+			<span class="healthbridge-state"><?php p($l->t('Imported measures: %s', [(string)$source['count']])); ?></span>
+			<button class="healthbridge-import-delete"
+					data-url="<?php p($source['deleteUrl']); ?>"
+					data-confirm="<?php p($l->t('Delete the measures imported from %s? This cannot be undone.', [$l->t($source['name'])])); ?>">
+				<?php p($l->t('Delete these measures')); ?>
+			</button>
+		</div>
+	<?php endforeach; ?>
+
 	<h3><?php p($l->t('Stored measures')); ?></h3>
 	<?php if (count($_['summary']) === 0): ?>
 		<p><?php p($l->t('No measure yet.')); ?></p>
@@ -156,5 +197,16 @@
 			  data-signin-blocked="<?php p($l->t('The manufacturer is blocking sign-ins for now. Wait a few hours before trying again.')); ?>"
 			  data-signin-expired="<?php p($l->t('The code came too late. Please start again.')); ?>"
 			  data-signin-not_configured="<?php p($l->t('The gateway is not set up or does not answer. Ask your administrator.')); ?>"
-			  data-signin-error="<?php p($l->t('Sign-in failed.')); ?>"></template>
+			  data-signin-error="<?php p($l->t('Sign-in failed.')); ?>"
+			  data-import-no-file="<?php p($l->t('Choose a file first.')); ?>"
+			  data-import-sending="<?php p($l->t('Sending the file: %s', ['{percent} %'])); ?>"
+			  data-import-reading="<?php p($l->t('The file is received. It is being read in the background, which can take several minutes. You can leave this page.')); ?>"
+			  data-import-done="<?php p($l->t('Last import: %1$s, %2$s. Measures added or corrected: %3$s. Workouts: %4$s.', ['{source}', '{date}', '{added}', '{workouts}'])); ?>"
+			  data-import-partial="<?php p($l->t('The file was damaged: only its beginning was read.')); ?>"
+			  data-import-error-unknown_format="<?php p($l->t('This file is neither an export of Apple Health nor a CSV file of Renpho.')); ?>"
+			  data-import-error-unreadable="<?php p($l->t('The file could not be read. Make the export again, then send it again.')); ?>"
+			  data-import-error-too_large="<?php p($l->t('The file is too large.')); ?>"
+			  data-import-error-empty="<?php p($l->t('No measure that can be used was found in this file.')); ?>"
+			  data-import-error-interrupted="<?php p($l->t('The import was interrupted. Please send the file again.')); ?>"
+			  data-import-error-error="<?php p($l->t('The import failed.')); ?>"></template>
 </div>

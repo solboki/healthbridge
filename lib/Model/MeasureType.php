@@ -100,6 +100,11 @@ final class MeasureType {
 	public const WORKOUT_HEART_RATE_MAX = 'workout_heart_rate_max';
 	public const WORKOUT_TRAINING_LOAD = 'workout_training_load';
 
+	// Added with the import of files.
+	public const BMI = 'bmi';
+	public const BLOOD_GLUCOSE = 'blood_glucose';
+	public const HEART_RATE_VARIABILITY = 'heart_rate_variability';
+
 	/** @var array<string, string> type => UCUM unit */
 	public const UNITS = [
 		self::WEIGHT => 'kg',
@@ -182,6 +187,9 @@ final class MeasureType {
 		self::WORKOUT_HEART_RATE_AVG => '/min',
 		self::WORKOUT_HEART_RATE_MAX => '/min',
 		self::WORKOUT_TRAINING_LOAD => '{score}',
+		self::BMI => 'kg/m2',
+		self::BLOOD_GLUCOSE => 'mmol/L',
+		self::HEART_RATE_VARIABILITY => 'ms',
 	];
 
 	/** @var array<string, string> type => English label, translated in the templates */
@@ -266,6 +274,9 @@ final class MeasureType {
 		self::WORKOUT_HEART_RATE_AVG => 'Average heart rate (workout)',
 		self::WORKOUT_HEART_RATE_MAX => 'Highest heart rate (workout)',
 		self::WORKOUT_TRAINING_LOAD => 'Training load (per day)',
+		self::BMI => 'Body mass index',
+		self::BLOOD_GLUCOSE => 'Blood glucose',
+		self::HEART_RATE_VARIABILITY => 'Heart rate variability (day)',
 	];
 
 	/**
@@ -277,13 +288,14 @@ final class MeasureType {
 		'body' => [
 			self::WEIGHT, self::FAT_RATIO, self::FAT_MASS, self::FAT_FREE_MASS, self::MUSCLE_MASS,
 			self::BONE_MASS, self::HYDRATION, self::HEIGHT, self::TEMPERATURE, self::BODY_TEMPERATURE,
-			self::SKIN_TEMPERATURE,
+			self::SKIN_TEMPERATURE, self::BMI, self::BLOOD_GLUCOSE,
 		],
 		'heart' => [
 			self::BP_SYSTOLIC, self::BP_DIASTOLIC, self::RESTING_HEART_RATE, self::HEART_RATE,
 			self::HEART_RATE_DAY_AVG, self::HEART_RATE_DAY_MIN, self::HEART_RATE_DAY_MAX, self::SPO2,
 			self::PULSE_WAVE_VELOCITY, self::VASCULAR_AGE, self::VO2_MAX,
 			self::HEART_RATE_VARIABILITY_SLEEP, self::SPO2_DAY_AVG, self::SPO2_DAY_MIN, self::RESPIRATORY_RATE_DAY_AVG,
+			self::HEART_RATE_VARIABILITY,
 		],
 		'activity' => [
 			self::STEPS, self::DISTANCE, self::FLOORS_CLIMBED, self::ACTIVE_CALORIES, self::TOTAL_CALORIES,
@@ -343,6 +355,7 @@ final class MeasureType {
 		'{floors}' => 'floors',
 		'{count}' => '',
 		'{score}' => '',
+		'kg/m2' => 'kg/m²',
 	];
 
 	/** @var array<string, string> type => English display unit, when the unit alone is ambiguous */

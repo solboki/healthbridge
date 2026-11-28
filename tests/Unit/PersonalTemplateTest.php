@@ -10,6 +10,7 @@ use OCA\HealthBridge\Model\MeasureType;
 use OCA\HealthBridge\Provider\Garmin\GarminProvider;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Provider\Withings\WithingsProvider;
+use OCA\HealthBridge\Service\ImportService;
 use OCA\HealthBridge\Settings\Personal;
 use OCP\IL10N;
 use OCP\IURLGenerator;
@@ -23,6 +24,10 @@ require_once __DIR__ . '/../template_functions.php';
  * Version 0.1.2 broke this page and no test noticed.
  */
 class PersonalTemplateTest extends TestCase {
+	/** @var array<string, mixed> */
+	private array $importStatus = ['status' => 'none'];
+	private string $html = '';
+
 	private function render(string $scopes, bool $garminConfigured = false, ?string $garminStatus = null): string {
 		$summary = [];
 		foreach (MeasureType::UNITS as $type => $unit) {
@@ -63,7 +68,11 @@ class PersonalTemplateTest extends TestCase {
 		$urls->method('linkToRoute')->willReturn('/some/url');
 		$urls->method('getAbsoluteURL')->willReturn('https://cloud.example/api');
 
-		$_ = (new Personal('alice', new ProviderRegistry($provider, $garmin), $connections, $measures, $urls))->parameters();
+		$measures->method('countByProvider')->willReturn(['withings' => 40, 'apple_health' => 1234]);
+		$imports = $this->createMock(ImportService::class);
+		$imports->method('status')->willReturn($this->importStatus);
+
+		$_ = (new Personal('alice', new ProviderRegistry($provider, $garmin), $connections, $measures, $urls, $imports))->parameters();
 
 		$french = json_decode((string)file_get_contents(__DIR__ . '/../../l10n/fr.json'), true)['translations'];
 		$l = $this->createMock(IL10N::class);
@@ -79,6 +88,7 @@ class PersonalTemplateTest extends TestCase {
 		} finally {
 			$html = (string)ob_get_clean();
 		}
+		$this->html = $html;
 		// A hidden field marked "required" stops the browser from sending the form:
 		// version 0.3.0 could not send the verification code because of that.
 		self::assertStringNotContainsString(' required', $html);
@@ -133,5 +143,24 @@ class PersonalTemplateTest extends TestCase {
 
 	public function testOlderConnectionIsInvitedToAuthorizeActivityAndSleep(): void {
 		self::assertStringContainsString('Autoriser', $this->render('user.metrics'));
+	}
+
+	public function testAFileCanBeImportedAndWhatCameFromFilesCanBeErased(): void {
+		$this->importStatus = ['status' => 'done', 'source' => 'apple_health', 'added' => 12, 'workouts' => 3, 'partial' => false, 'time' => 1795600000, 'upload' => 'secret-id'];
+		$text = $this->render('user.metrics,user.activity');
+
+		self::assertStringContainsString('Importer un fichier', $text);
+		self::assertStringContainsString('Apple Santé Mesures importées : 1234 Supprimer ces mesures', $text);
+		self::assertStringNotContainsString('Renpho Mesures importées', $text);
+		// The page script reads the status and the texts from attributes.
+		self::assertSame(1, preg_match('/data-status="([^"]*)"/', $this->html, $match));
+		$status = json_decode(html_entity_decode($match[1], ENT_QUOTES), true);
+		self::assertSame(['status' => 'done', 'source' => 'apple_health', 'added' => 12, 'workouts' => 3, 'partial' => false, 'time' => 1795600000], $status);
+		self::assertSame(1, preg_match('/data-sources="([^"]*)"/', $this->html, $match));
+		self::assertSame(['apple_health' => 'Apple Santé', 'renpho' => 'Renpho'], json_decode(html_entity_decode($match[1], ENT_QUOTES), true));
+		self::assertStringContainsString('data-import-done="Dernier import : {source}, {date}. Mesures ajoutées ou corrigées : {added}. Séances de sport : {workouts}."', $this->html);
+		self::assertStringContainsString('data-import-sending="Envoi du fichier : {percent} %"', $this->html);
+		self::assertStringContainsString('data-import-error-unknown_format=', $this->html);
+		self::assertStringContainsString('Supprimer les mesures importées de Apple Santé ?', html_entity_decode($this->html, ENT_QUOTES));
 	}
 }

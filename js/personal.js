@@ -99,6 +99,126 @@ document.addEventListener('DOMContentLoaded', () => {
 		})
 	})
 
+	// Import of a file. It is sent in pieces, then read by the server.
+	const form = root.querySelector('.healthbridge-import')
+	if (form) {
+		const note = form.querySelector('.healthbridge-import-state')
+		const button = form.querySelector('button[type="submit"]')
+		const parse = (json, fallback) => {
+			try {
+				return JSON.parse(json) || fallback
+			} catch (error) {
+				return fallback
+			}
+		}
+		const sources = parse(form.dataset.sources, {})
+		const fill = (template, values) => String(template || '').replace(/\{(\w+)\}/g, (all, key) => (key in values ? values[key] : all))
+		const say = (message) => {
+			note.textContent = message
+			note.hidden = message === ''
+		}
+		const failure = (code) => text['importError' + String(code || 'error').charAt(0).toUpperCase() + String(code || 'error').slice(1)] || text.importErrorError
+		let waiting = false
+		let timer = null
+
+		const render = (status) => {
+			window.clearTimeout(timer)
+			if (status.status === 'queued' || status.status === 'running') {
+				waiting = true
+				button.disabled = true
+				say(text.importReading)
+				timer = window.setTimeout(poll, 10000)
+			} else if (status.status === 'done') {
+				if (waiting) {
+					// Show the new measures in the table below.
+					window.location.assign(window.location.pathname)
+					return
+				}
+				button.disabled = false
+				say(fill(text.importDone, {
+					source: sources[status.source] || status.source,
+					date: new Date((status.time || 0) * 1000).toLocaleString(),
+					added: status.added || 0,
+					workouts: status.workouts || 0,
+				}) + (status.partial ? ' ' + text.importPartial : ''))
+			} else if (status.status === 'failed') {
+				waiting = false
+				button.disabled = false
+				say(failure(status.error))
+			} else {
+				button.disabled = false
+			}
+		}
+		const poll = () => {
+			hb.request('GET', form.dataset.statusUrl).then(render).catch(() => {
+				timer = window.setTimeout(poll, 30000)
+			})
+		}
+
+		// One piece, tried again twice if the network fails.
+		const sendChunk = (upload, index, blob, attempt) => fetch(
+			form.dataset.chunkUrl + '?upload=' + encodeURIComponent(upload) + '&index=' + index,
+			{
+				method: 'POST',
+				headers: { requesttoken: document.head.dataset.requesttoken || '', 'Content-Type': 'application/octet-stream' },
+				credentials: 'same-origin',
+				body: blob,
+			},
+		).then((response) => {
+			if (!response.ok) {
+				const error = new Error('HTTP ' + response.status)
+				error.refused = response.status >= 400 && response.status < 500
+				throw error
+			}
+		}).catch((error) => {
+			if (error.refused || attempt >= 2) {
+				throw error
+			}
+			return new Promise((resolve) => window.setTimeout(resolve, 3000)).then(() => sendChunk(upload, index, blob, attempt + 1))
+		})
+
+		form.addEventListener('submit', (event) => {
+			event.preventDefault()
+			const file = form.elements.file.files[0]
+			if (!file || file.size === 0) {
+				say(text.importNoFile)
+				return
+			}
+			button.disabled = true
+			waiting = true
+			say(fill(text.importSending, { percent: 0 }))
+			hb.request('POST', form.dataset.startUrl).then((answer) => {
+				const size = answer.chunkBytes
+				const count = Math.ceil(file.size / size)
+				let chain = Promise.resolve()
+				for (let index = 0; index < count; index++) {
+					chain = chain
+						.then(() => sendChunk(answer.upload, index, file.slice(index * size, (index + 1) * size), 0))
+						.then(() => say(fill(text.importSending, { percent: Math.round(100 * (index + 1) / count) })))
+				}
+				return chain.then(() => {
+					say(text.importReading)
+					return hb.request('POST', form.dataset.finishUrl, { upload: answer.upload, skipConnected: form.elements.skip.checked })
+				})
+			}).then(render).catch(() => {
+				waiting = false
+				button.disabled = false
+				say(text.importErrorError)
+			})
+		})
+
+		render(parse(form.dataset.status, { status: 'none' }))
+	}
+
+	root.querySelectorAll('.healthbridge-import-delete').forEach((button) => {
+		button.addEventListener('click', () => {
+			if (!window.confirm(button.dataset.confirm)) {
+				return
+			}
+			run(button, hb.request('DELETE', button.dataset.url))
+		})
+	})
+
 	const purge = root.querySelector('.healthbridge-purge')
 	if (purge) {
 		purge.addEventListener('click', () => {

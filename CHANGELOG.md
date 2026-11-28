@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0
+
+- Import of a file, from the personal settings: the export of the Apple Health app (`export.zip` or its XML file) and the CSV file of the Renpho app. The kind of file is recognized by its content.
+- The browser sends the file in pieces of 4 MB. A small file is read at once, a large one by a background job. The file is erased once read; only the measures are kept.
+- Apple Health is reduced on the way: readings as they are (weight, body fat, blood pressure, temperature, VO2 max, blood glucose), one total per day (steps, distance, floors, energy, exercise time, water), lowest, highest and average heart rate per day, one sleep per night, and workouts with their sport. When the phone and the watch both counted a day, the source that counted the most is kept; the totals Apple computed itself win when the file has them.
+- By default, what Withings and Garmin wrote into Apple Health is left out, since it is already read at the source.
+- Sending the same file again, or a newer export, adds nothing twice.
+- Imported measures can be erased source by source. New sources `apple_health` and `renpho` in the API and the exports, each with its own colour on the charts.
+- New measure types: `bmi`, `blood_glucose`, `heart_rate_variability`.
+- The log of an import names the kinds of data that were left out, never a value nor a device.
+
 ## 0.6.0
 
 - Workouts keep their sport and their name (gateway 0.3.0 required). New table `healthbridge_workouts`; the figures of a workout stay measures, under the same identifier.

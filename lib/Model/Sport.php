@@ -48,6 +48,8 @@ final class Sport {
 		'breathwork' => 'Breathing exercise',
 		'meditation' => 'Meditation',
 		'stretching' => 'Stretching',
+		'dance' => 'Dance',
+		'boxing' => 'Boxing',
 		'resort_skiing_snowboarding_ws' => 'Downhill skiing',
 		'cross_country_skiing_ws' => 'Cross-country skiing',
 		'backcountry_skiing' => 'Ski touring',

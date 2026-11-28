@@ -56,6 +56,17 @@
 	max-width: 100%;
 }
 
+.healthbridge-import {
+	max-width: 640px;
+}
+
+.healthbridge-import-state {
+	margin-top: 8px;
+	padding: 8px 12px;
+	border-radius: var(--border-radius);
+	background-color: var(--color-background-dark);
+}
+
 .healthbridge-more {
 	flex-basis: 100%;
 	margin: 0;
