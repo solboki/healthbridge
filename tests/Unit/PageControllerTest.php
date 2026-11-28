@@ -143,7 +143,7 @@ class PageControllerTest extends TestCase {
 	public function testThePageTemplateRenders(): void {
 		$this->controller();
 		$l = $this->l10n;
-		$_ = ['seriesUrl' => '/apps/healthbridge/series', 'settingsUrl' => '/settings/user/healthbridge', 'periods' => PageController::PERIODS];
+		$_ = ['seriesUrl' => '/apps/healthbridge/series', 'importStatusUrl' => '/apps/healthbridge/import/status', 'settingsUrl' => '/settings/user/healthbridge', 'periods' => PageController::PERIODS];
 		ob_start();
 		try {
 			include __DIR__ . '/../../templates/main.php';
@@ -152,6 +152,11 @@ class PageControllerTest extends TestCase {
 		}
 
 		self::assertStringContainsString('data-series-url="/apps/healthbridge/series"', $html);
+		// Where the script asks whether a file is still being read, and what it then says.
+		self::assertStringContainsString('data-import-status-url="/apps/healthbridge/import/status"', $html);
+		self::assertStringContainsString('<p class="hb-import" role="status" hidden></p>', $html);
+		self::assertStringContainsString('data-import-reading="Un fichier que vous avez envoyé est en cours de lecture depuis le {time}.', $html);
+		self::assertStringContainsString('data-import-done="Import terminé ({date}). Mesures ajoutées ou corrigées : {added}."', $html);
 		foreach (['30 jours', '90 jours', '1 an', 'Tout'] as $label) {
 			self::assertStringContainsString($label, $html);
 		}

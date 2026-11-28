@@ -211,6 +211,7 @@
 			  data-import-no-file="<?php p($l->t('Choose a file first.')); ?>"
 			  data-import-sending="<?php p($l->t('Sending the file: %s', ['{percent} %'])); ?>"
 			  data-import-reading="<?php p($l->t('The file is received. It is being read in the background, which can take several minutes. You can leave this page.')); ?>"
+			  data-import-since="<?php p($l->t('Reading started at %s.', ['{time}'])); ?>"
 			  data-import-done="<?php p($l->t('Last import: %1$s, %2$s. Measures added or corrected: %3$s. Workouts: %4$s.', ['{source}', '{date}', '{added}', '{workouts}'])); ?>"
 			  data-import-partial="<?php p($l->t('The file was damaged: only its beginning was read.')); ?>"
 			  data-import-error-unknown_format="<?php p($l->t('This file is neither an export of Apple Health nor a CSV file of Renpho.')); ?>"

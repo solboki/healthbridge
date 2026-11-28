@@ -67,6 +67,7 @@ class PageController extends Controller {
 
 		return new TemplateResponse(Application::APP_ID, 'main', [
 			'seriesUrl' => $this->urlGenerator->linkToRoute('healthbridge.page.series'),
+			'importStatusUrl' => $this->urlGenerator->linkToRoute('healthbridge.import.status'),
 			'settingsUrl' => $this->urlGenerator->linkToRoute('settings.PersonalSettings.index', ['section' => Application::APP_ID]),
 			'periods' => self::PERIODS,
 		]);

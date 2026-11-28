@@ -408,8 +408,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	const buttons = Array.from(root.querySelectorAll('.hb-period'))
 	let requested = 0
+	let shown = 90
 
 	const load = (days) => {
+		shown = days
 		buttons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.days) === days)))
 		try {
 			window.localStorage.setItem(STORAGE_KEY, String(days))
@@ -456,4 +458,44 @@ document.addEventListener('DOMContentLoaded', () => {
 		// Keep the default.
 	}
 	load(initial)
+
+	// A file sent from the settings is read in the background: say so here,
+	// where its measures are awaited, and show them when they are in.
+	const banner = root.querySelector('.hb-import')
+	if (banner && root.dataset.importStatusUrl) {
+		const RECENT = 86400
+		const at = (seconds) => timeFormat.format(new Date((seconds || 0) * 1000))
+		const say = (sentence) => {
+			banner.textContent = sentence
+			banner.hidden = sentence === ''
+		}
+		let waiting = false
+		const check = () => {
+			hb.request('GET', root.dataset.importStatusUrl).then((status) => {
+				const recent = Date.now() / 1000 - (status.time || 0) < RECENT
+				if (status.status === 'queued' || status.status === 'running') {
+					waiting = true
+					say(fill(text.importReading, { time: at(status.time) }))
+					window.setTimeout(check, 15000)
+				} else if (status.status === 'done' && (waiting || recent)) {
+					say(fill(text.importDone, { date: at(status.time), added: status.added || 0 }))
+					if (waiting) {
+						waiting = false
+						load(shown)
+					}
+				} else if (status.status === 'failed' && (waiting || recent)) {
+					waiting = false
+					say(fill(text.importFailed, { date: at(status.time) }))
+				} else {
+					say('')
+				}
+			}).catch(() => {
+				// The charts matter more than this note: try again later, quietly.
+				if (waiting) {
+					window.setTimeout(check, 60000)
+				}
+			})
+		}
+		check()
+	}
 })

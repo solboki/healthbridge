@@ -50,11 +50,14 @@ class Node {
 	querySelector(selector) { return this.querySelectorAll(selector)[0] || null }
 }
 
-function page(response, saved) {
+function page(response, saved, importing) {
 	const root = new Node('div')
 	root.dataset.seriesUrl = '/apps/healthbridge/series'
 	const parts = {}
-	for (const name of ['hb-sections', 'hb-message', 'hb-empty']) {
+	if (importing) {
+		root.dataset.importStatusUrl = '/apps/healthbridge/import/status'
+	}
+	for (const name of ['hb-sections', 'hb-message', 'hb-empty', 'hb-import']) {
 		parts[name] = root.appendChild(new Node('div'))
 		parts[name].className = name
 		parts[name].hidden = name !== 'hb-sections'
@@ -77,15 +80,18 @@ function page(response, saved) {
 		totalDay: 'per day', totalWeek: 'daily average, by week', totalMonth: 'daily average, by month',
 		readingWeek: 'weekly average', chartOf: 'Chart: {title}.',
 		kilometres: '{value} km', beats: '{value} bpm', kilocalories: '{value} kcal',
+		importReading: 'READING {time}', importDone: 'DONE {date} {added}', importFailed: 'FAILED {date}',
 	}
 	const ready = []
 	const windowListeners = {}
 	const requests = []
+	const timers = []
 	const store = saved === undefined ? {} : { 'healthbridge.period': saved }
 	const window = {
 		localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v } },
 		addEventListener: (type, listener) => { windowListeners[type] = listener },
-		setTimeout: (callback) => { callback(); return 1 },
+		// The note about an import waits between two checks: the test decides when.
+		setTimeout: (callback, delay) => { if (delay >= 15000) { timers.push(callback) } else { callback() } return 1 },
 		clearTimeout() {},
 		HealthBridge: { request: (method, url) => { requests.push(url); return response(url) } },
 	}
@@ -101,7 +107,7 @@ function page(response, saved) {
 		vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../js', file), 'utf8'), context, { filename: file })
 	}
 	ready.forEach((listener) => listener())
-	return { root, parts, buttons, requests, store, resize: () => windowListeners.resize() }
+	return { root, parts, buttons, requests, store, timers, resize: () => windowListeners.resize() }
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve))
@@ -269,6 +275,46 @@ const data = {
 	assert.equal(p.parts['hb-message'].hidden, false)
 	assert.equal(p.parts['hb-message'].textContent, 'FAILED')
 	assert.equal(p.parts['hb-sections'].classList.contains('hb-loading'), false)
+
+	// A file is being read: the page says so, then shows the new measures by itself.
+	const now = Math.floor(Date.now() / 1000)
+	let answers = [{ status: 'running', time: now - 120 }, { status: 'running', time: now - 120 }, { status: 'done', time: now, added: 51298, source: 'apple_health' }]
+	const served = (url) => Promise.resolve(url.includes('import') ? answers.shift() : data)
+	p = page(served, undefined, true)
+	await settle()
+	assert.match(p.parts['hb-import'].textContent, /^READING .*\d/)
+	assert.equal(p.parts['hb-import'].hidden, false)
+	assert.equal(p.timers.length, 1)
+	p.timers.shift()()
+	await settle()
+	assert.match(p.parts['hb-import'].textContent, /^READING/)
+	p.timers.shift()()
+	await settle()
+	assert.match(p.parts['hb-import'].textContent, /^DONE .* 51298$/)
+	assert.equal(p.timers.length, 0, 'nothing left to wait for')
+	assert.deepEqual(p.requests.filter((url) => url.includes('series')), ['/apps/healthbridge/series?days=90', '/apps/healthbridge/series?days=90'], 'charts read again once the import is in')
+
+	// What ended a while ago is recalled for a day, then no longer.
+	answers = [{ status: 'failed', time: now - 3600, error: 'unreadable' }]
+	p = page(served, undefined, true)
+	await settle()
+	assert.match(p.parts['hb-import'].textContent, /^FAILED/)
+	answers = [{ status: 'done', time: now - 3 * 86400, added: 12 }]
+	p = page(served, undefined, true)
+	await settle()
+	assert.equal(p.parts['hb-import'].hidden, true)
+	answers = [{ status: 'none' }]
+	p = page(served, undefined, true)
+	await settle()
+	assert.equal(p.parts['hb-import'].hidden, true)
+	assert.equal(p.requests.filter((url) => url.includes('series')).length, 1)
+
+	// The status cannot be read: the charts are there all the same.
+	p = page((url) => (url.includes('import') ? Promise.reject(new Error('HTTP 500')) : Promise.resolve(data)), undefined, true)
+	await settle()
+	assert.equal(p.parts['hb-import'].hidden, true)
+	assert.equal(p.parts['hb-message'].hidden, true)
+	assert.equal(p.root.querySelectorAll('.hb-card').length, 5)
 
 	console.log('charts: smoke test passed')
 })().catch((error) => { console.error(error); process.exit(1) })

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+
+- The charts page tells when a file sent from the settings is being read in the background, shows the new measures by itself once they are in, and recalls for a day how the last import ended.
+- The settings give the time at which the reading started.
+- Seen on a real instance: a log level of 2 hides the line written after an import. The page is now the place to look.
+
 ## 0.8.0
 
 - Renpho as a connected source: the body measurements taken with the smart tape measure (neck, shoulders, chest, waist, abdomen, hips, arms, thighs, calves, waist-to-hip ratio). The scale is not read this way: its history still comes in as a CSV file.

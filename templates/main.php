@@ -10,7 +10,8 @@ $periodLabels = [
 ?>
 <div id="app-content">
 	<div id="healthbridge-charts" class="healthbridge-charts"
-		 data-series-url="<?php p($_['seriesUrl']); ?>">
+		 data-series-url="<?php p($_['seriesUrl']); ?>"
+		 data-import-status-url="<?php p($_['importStatusUrl']); ?>">
 		<header class="hb-header">
 			<h2><?php p($l->t('Health data')); ?></h2>
 			<div class="hb-filters" role="group" aria-label="<?php p($l->t('Period')); ?>">
@@ -22,6 +23,7 @@ $periodLabels = [
 			</div>
 		</header>
 
+		<p class="hb-import" role="status" hidden></p>
 		<p class="hb-message" role="status" hidden></p>
 		<p class="hb-empty" hidden>
 			<?php p($l->t('No measure over this period.')); ?>
@@ -70,6 +72,9 @@ $periodLabels = [
 				  data-kilometres="<?php p($l->t('%s km', ['{value}'])); ?>"
 				  data-beats="<?php p($l->t('%s bpm', ['{value}'])); ?>"
 				  data-kilocalories="<?php p($l->t('%s kcal', ['{value}'])); ?>"
+				  data-import-reading="<?php p($l->t('A file you sent is being read since %s. The new measures will appear on this page by themselves.', ['{time}'])); ?>"
+				  data-import-done="<?php p($l->t('Import finished (%1$s). Measures added or corrected: %2$s.', ['{date}', '{added}'])); ?>"
+				  data-import-failed="<?php p($l->t('The import of %s failed. The settings give the reason, under "Import a file".', ['{date}'])); ?>"
 				  data-chart-of="<?php p($l->t('Chart: %s. Use the left and right arrow keys to read the values.', ['{title}'])); ?>"></template>
 	</div>
 </div>

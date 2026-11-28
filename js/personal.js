@@ -126,7 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			if (status.status === 'queued' || status.status === 'running') {
 				waiting = true
 				button.disabled = true
-				say(text.importReading)
+				say(text.importReading + (status.time ? ' ' + fill(text.importSince, { time: new Date(status.time * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : ''))
 				timer = window.setTimeout(poll, 10000)
 			} else if (status.status === 'done') {
 				if (waiting) {

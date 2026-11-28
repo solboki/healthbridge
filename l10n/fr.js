@@ -287,6 +287,10 @@ OC.L10N.register(
     "Calf circumference": "Tour de mollet",
     "Left calf circumference": "Tour de mollet gauche",
     "Right calf circumference": "Tour de mollet droit",
-    "Waist-to-hip ratio": "Rapport taille-hanches"
+    "Waist-to-hip ratio": "Rapport taille-hanches",
+    "A file you sent is being read since %s. The new measures will appear on this page by themselves.": "Un fichier que vous avez envoyé est en cours de lecture depuis le %s. Les nouvelles mesures apparaîtront toutes seules sur cette page.",
+    "Import finished (%1$s). Measures added or corrected: %2$s.": "Import terminé (%1$s). Mesures ajoutées ou corrigées : %2$s.",
+    "The import of %s failed. The settings give the reason, under \"Import a file\".": "L'import du %s a échoué. La raison est donnée dans les réglages, sous « Importer un fichier ».",
+    "Reading started at %s.": "Lecture commencée à %s."
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

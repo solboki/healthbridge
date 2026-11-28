@@ -70,6 +70,7 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 	color: var(--color-primary-element-text, #ffffff);
 }
 
+.hb-import,
 .hb-message,
 .hb-empty {
 	padding: 8px 12px;
