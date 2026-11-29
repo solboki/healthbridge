@@ -182,6 +182,10 @@
 		<?php p($l->t('Other tools can read your measures through this address, with an app password created in the Security section:')); ?>
 		<br><code><?php p($_['apiUrl']); ?></code>
 	</p>
+	<p class="settings-hint">
+		<?php p($l->t('An assistant that speaks MCP (Model Context Protocol) can read your measures through this address, with an app password too. It can read everything and change nothing. What it reads is sent to the company that runs the assistant.')); ?>
+		<br><code><?php p($_['mcpUrl']); ?></code>
+	</p>
 
 	<h3><?php p($l->t('Delete')); ?></h3>
 	<p>

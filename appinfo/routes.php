@@ -29,6 +29,11 @@ return [
 		['name' => 'import#status', 'url' => '/imports/status', 'verb' => 'GET'],
 		['name' => 'import#delete', 'url' => '/imports/{source}', 'verb' => 'DELETE'],
 
+		// Door for assistants (Model Context Protocol), with an app password.
+		['name' => 'mcp#message', 'url' => '/mcp', 'verb' => 'POST'],
+		['name' => 'mcp#unsupported', 'url' => '/mcp', 'verb' => 'GET'],
+		['name' => 'mcp#unsupported', 'url' => '/mcp', 'verb' => 'DELETE', 'postfix' => 'delete'],
+
 		// Administrator only.
 		['name' => 'admin#save', 'url' => '/admin/providers/{provider}', 'verb' => 'PUT'],
 	],

@@ -289,6 +289,7 @@
     "A file you sent is being read since %s. The new measures will appear on this page by themselves." : "Un fichier que vous avez envoyé est en cours de lecture depuis le %s. Les nouvelles mesures apparaîtront toutes seules sur cette page.",
     "Import finished (%1$s). Measures added or corrected: %2$s." : "Import terminé (%1$s). Mesures ajoutées ou corrigées : %2$s.",
     "The import of %s failed. The settings give the reason, under \"Import a file\"." : "L'import du %s a échoué. La raison est donnée dans les réglages, sous « Importer un fichier ».",
-    "Reading started at %s." : "Lecture commencée à %s."
+    "Reading started at %s." : "Lecture commencée à %s.",
+    "An assistant that speaks MCP (Model Context Protocol) can read your measures through this address, with an app password too. It can read everything and change nothing. What it reads is sent to the company that runs the assistant." : "Un assistant qui parle MCP (Model Context Protocol) peut lire vos mesures par cette adresse, lui aussi avec un mot de passe d'application. Il peut tout lire et ne peut rien modifier. Ce qu'il lit est envoyé à l'entreprise qui fait tourner l'assistant."
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

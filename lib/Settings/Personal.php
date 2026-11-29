@@ -118,6 +118,7 @@ class Personal implements ISettings {
 			'purgeUrl' => $this->urlGenerator->linkToRoute('healthbridge.connection.purge'),
 			'csvUrl' => $this->urlGenerator->linkToRoute('healthbridge.export.download', ['format' => 'csv']),
 			'jsonUrl' => $this->urlGenerator->linkToRoute('healthbridge.export.download', ['format' => 'json']),
+			'mcpUrl' => $this->urlGenerator->getAbsoluteURL($this->urlGenerator->linkToRoute('healthbridge.mcp.message')),
 			'apiUrl' => $this->urlGenerator->getAbsoluteURL('/ocs/v2.php/apps/healthbridge/api/v1/measures'),
 		];
 	}

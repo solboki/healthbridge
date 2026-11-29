@@ -174,6 +174,9 @@ class PersonalTemplateTest extends TestCase {
 		self::assertSame(['apple_health' => 'Apple Santé', 'renpho' => 'Renpho'], json_decode(html_entity_decode($match[1], ENT_QUOTES), true));
 		self::assertStringContainsString('data-import-done="Dernier import : {source}, {date}. Mesures ajoutées ou corrigées : {added}. Séances de sport : {workouts}."', $this->html);
 		self::assertStringContainsString('data-import-sending="Envoi du fichier : {percent} %"', $this->html);
+		// The address for assistants, with what plugging one in means.
+		self::assertStringContainsString('(Model Context Protocol)', $this->html);
+		self::assertStringContainsString('Il peut tout lire et ne peut rien modifier.', $this->html);
 		self::assertStringContainsString('data-import-error-unknown_format=', $this->html);
 		self::assertStringContainsString('Supprimer les mesures importées de Apple Santé ?', html_entity_decode($this->html, ENT_QUOTES));
 	}

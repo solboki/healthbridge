@@ -102,6 +102,44 @@ curl -u "utilisateur:mot-de-passe-d-application" \
 
 L'export complet en CSV ou en JSON se fait depuis la page des paramètres personnels.
 
+## Faire lire ses données par un assistant (MCP)
+
+MCP (Model Context Protocol) est le langage que parlent les assistants comme Claude pour utiliser un outil extérieur. Health Bridge contient un serveur MCP : rien à installer à côté.
+
+- Adresse : `https://cloud.exemple.fr/apps/healthbridge/mcp` (elle est affichée dans les paramètres personnels).
+- Connexion : un mot de passe d'application Nextcloud (Paramètres personnels, Sécurité), créé exprès pour l'assistant. Le supprimer coupe l'accès.
+- Droits : lecture seule, sur les mesures du compte du mot de passe. Aucun outil ne modifie ni ne supprime.
+
+Ce que l'assistant lit part chez l'entreprise qui le fait tourner, le temps de l'analyse. C'est vous qui décidez de le brancher ; sans cela, rien ne sort du serveur.
+
+| Outil | Rôle |
+| --- | --- |
+| `health_overview` | Types de mesures présents, unités, dates, dernière valeur, sources |
+| `health_summary` | Nombre, minimum, moyenne, maximum et somme par jour, semaine, mois ou année, source par source |
+| `health_measures` | Valeurs d'un type, une à une |
+| `health_workouts` | Séances de sport avec leurs chiffres |
+
+Avec Claude Code :
+
+```
+claude mcp add --transport http sante https://cloud.exemple.fr/apps/healthbridge/mcp \
+       --header "Authorization: Bearer MOT-DE-PASSE-D-APPLICATION"
+```
+
+Avec un autre logiciel : choisissez le transport « HTTP » (ou « streamable HTTP ») et donnez le même en-tête `Authorization`. L'authentification « Basic » (`utilisateur:mot-de-passe-d-application`) marche aussi.
+
+Pour un programme à vous, c'est du JSON-RPC 2.0 envoyé en POST :
+
+```
+curl -H "Authorization: Bearer MOT-DE-PASSE-D-APPLICATION" -H "Content-Type: application/json" \
+     -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"health_overview","arguments":{}}}' \
+     https://cloud.exemple.fr/apps/healthbridge/mcp
+```
+
+Limite connue : claude.ai (web et iPad) demande à un connecteur une connexion par OAuth, qui n'est pas encore faite.
+
+Un exemple de « skill » (une fiche de méthode pour Claude) se trouve dans `examples/skills/analyse-sante`. Copiez ce dossier dans `~/.claude/skills/` pour Claude Code.
+
 ### Comment lire les mesures
 
 - Une mesure ponctuelle (poids, tension…) porte l'heure à laquelle elle a été prise.

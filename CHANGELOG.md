@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+- A door for assistants: a Model Context Protocol (MCP) server inside the app, at `/apps/healthbridge/mcp` ("streamable HTTP" transport, plain JSON answers, no session). Nothing to install beside Nextcloud.
+- Four tools, all read-only: `health_overview` (types, units, dates, sources), `health_summary` (count, lowest, average, highest and sum per day, week, month or year, per source), `health_measures` (values one by one) and `health_workouts`.
+- The caller authenticates with a Nextcloud app password, as `Authorization: Bearer` or as Basic authentication. It only sees the measures of that account. Requests coming from a page of another site are refused.
+- Dates are understood and given in the time zone of the user. Answers are tables, to keep long histories short.
+- An example of a skill for Claude that uses these tools: `examples/skills/analyse-sante`.
+- Not done yet: the sign-in by OAuth that claude.ai (web, iPad) asks of a connector.
+
 ## 0.8.1
 
 - The charts page tells when a file sent from the settings is being read in the background, shows the new measures by itself once they are in, and recalls for a day how the last import ended.
