@@ -136,7 +136,7 @@ curl -H "Authorization: Bearer MOT-DE-PASSE-D-APPLICATION" -H "Content-Type: app
      https://cloud.exemple.fr/apps/healthbridge/mcp
 ```
 
-Limite connue : claude.ai (web et iPad) demande à un connecteur une connexion par OAuth, qui n'est pas encore faite.
+Avec claude.ai (web, iPad, ordinateur) : ajoutez un connecteur personnalisé, sans connexion (« No sign in »), avec l'en-tête `Authorization: Bearer MOT-DE-PASSE-D-APPLICATION`. Le serveur doit être joignable depuis Internet, sur le port 443.
 
 Un exemple de « skill » (une fiche de méthode pour Claude) se trouve dans `examples/skills/analyse-sante`. Copiez ce dossier dans `~/.claude/skills/` pour Claude Code.
 
