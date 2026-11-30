@@ -29,12 +29,14 @@ class McpTest extends TestCase {
 	private array $logged = [];
 	private string $body = '';
 	private string $origin = '';
+	private string $authorization = '';
 
 	protected function setUp(): void {
 		$this->measures = $this->createMock(MeasureMapper::class);
 		$this->workouts = $this->createMock(WorkoutReader::class);
 		$this->logged = [];
 		$this->origin = '';
+		$this->authorization = '';
 	}
 
 	private function server(): McpServer {
@@ -83,14 +85,23 @@ class McpTest extends TestCase {
 
 	private function controller(?string $user): McpController {
 		$request = $this->createMock(IRequest::class);
-		$request->method('getHeader')->willReturnCallback(fn (string $name): string => $name === 'Origin' ? $this->origin : '');
+		$request->method('getHeader')->willReturnCallback(fn (string $name): string => ['Origin' => $this->origin, 'Authorization' => $this->authorization, 'User-Agent' => "Claude-User/1.0 <x>\n"][$name] ?? '');
 		$request->method('getServerHost')->willReturn('cloud.example.org');
 		$zone = $this->createMock(IDateTimeZone::class);
 		$zone->method('getTimeZone')->willReturn(new DateTimeZone('Europe/Paris'));
 		$server = $this->server();
-		return new class($request, $user, $server, $zone, fn (): string => $this->body) extends McpController {
-			public function __construct(IRequest $request, ?string $userId, McpServer $server, IDateTimeZone $zone, private \Closure $sent) {
-				parent::__construct($request, $userId, $server, $zone);
+		$logger = $this->createMock(LoggerInterface::class);
+		$keep = function (string $message, array $context = []): void {
+			foreach ($context as $name => $value) {
+				$message = str_replace('{' . $name . '}', (string)$value, $message);
+			}
+			$this->logged[] = $message;
+		};
+		$logger->method('warning')->willReturnCallback($keep);
+		$logger->method('info')->willReturnCallback($keep);
+		return new class($request, $user, $server, $zone, $logger, fn (): string => $this->body) extends McpController {
+			public function __construct(IRequest $request, ?string $userId, McpServer $server, IDateTimeZone $zone, LoggerInterface $logger, private \Closure $sent) {
+				parent::__construct($request, $userId, $server, $zone, $logger);
 			}
 
 			protected function body(): string {
@@ -310,5 +321,33 @@ class McpTest extends TestCase {
 		self::assertSame(403, $this->controller('alice')->message()->getStatus());
 		$this->origin = 'https://cloud.example.org';
 		self::assertSame(200, $this->controller('alice')->message()->getStatus());
+
+		// The service of an assistant brings its own credentials: its origin is its business.
+		$this->origin = 'https://assistant.example';
+		$this->authorization = 'Bearer SECRET-APP-PASSWORD';
+		self::assertSame(200, $this->controller('alice')->message()->getStatus());
+		// With credentials that Nextcloud did not accept, it is a refusal like any other.
+		self::assertSame(401, $this->controller(null)->message()->getStatus());
+	}
+
+	public function testRefusalsLeaveATraceWithoutAnySecret(): void {
+		$this->body = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}';
+		$this->authorization = 'Bearer SECRET-APP-PASSWORD';
+
+		$this->controller(null)->message();
+		self::assertSame(['Health Bridge: MCP, refused, nobody signed in; credentials sent: bearer; origin: none; client: Claude-User/1.0 ?x??'], $this->logged);
+
+		$this->logged = [];
+		$this->authorization = '';
+		$this->origin = 'https://evil.example';
+		$this->controller('alice')->message();
+		self::assertStringContainsString('request from another site; credentials sent: none; origin: given', $this->logged[0]);
+
+		$this->logged = [];
+		$this->origin = '';
+		$this->authorization = 'Basic YWxpY2U6U0VDUkVU';
+		$this->controller('alice')->message();
+		self::assertStringContainsString('a client introduces itself; credentials sent: basic', $this->logged[0]);
+		self::assertStringNotContainsString('YWxp', implode('', $this->logged));
 	}
 }

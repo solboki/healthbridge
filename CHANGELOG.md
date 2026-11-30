@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1
+
+- MCP: a caller that sends its own credentials is no longer refused because it names another site as its origin. The check stays for callers signed in by the cookies of a browser.
+- MCP: a refused request leaves a warning in the log, and a client that introduces itself an information line: the kind of credentials sent (never the credentials), whether an origin was given, and the name the client gives itself.
+
 ## 0.9.0
 
 - A door for assistants: a Model Context Protocol (MCP) server inside the app, at `/apps/healthbridge/mcp` ("streamable HTTP" transport, plain JSON answers, no session). Nothing to install beside Nextcloud.

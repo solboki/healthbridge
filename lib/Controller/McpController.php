@@ -16,6 +16,7 @@ use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\IDateTimeZone;
 use OCP\IRequest;
+use Psr\Log\LoggerInterface;
 
 /**
  * Door for assistants: the Model Context Protocol over HTTP ("streamable
@@ -35,6 +36,7 @@ class McpController extends Controller {
 		private ?string $userId,
 		private McpServer $server,
 		private IDateTimeZone $timeZone,
+		private LoggerInterface $logger,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -45,9 +47,11 @@ class McpController extends Controller {
 	#[UserRateLimit(limit: 1200, period: 3600)]
 	public function message(): Response {
 		if (!$this->sameOrigin()) {
+			$this->trace('refused, request from another site', true);
 			return new JSONResponse(McpServer::error(null, McpServer::INVALID_REQUEST, 'Requests from another site are refused'), Http::STATUS_FORBIDDEN);
 		}
 		if ($this->userId === null) {
+			$this->trace('refused, nobody signed in', true);
 			$response = new JSONResponse(McpServer::error(null, McpServer::INVALID_REQUEST, 'Authentication required: send a Nextcloud app password'), Http::STATUS_UNAUTHORIZED);
 			$response->addHeader('WWW-Authenticate', 'Bearer realm="Health Bridge", Basic realm="Health Bridge"');
 			return $response;
@@ -63,6 +67,9 @@ class McpController extends Controller {
 			return new JSONResponse(McpServer::error(null, McpServer::PARSE_ERROR, 'Not JSON'), Http::STATUS_BAD_REQUEST);
 		}
 
+		if (is_array($message) && ($message['method'] ?? null) === 'initialize') {
+			$this->trace('a client introduces itself', false);
+		}
 		$zone = $this->timeZone->getTimeZone();
 		if (is_array($message) && $message !== [] && array_is_list($message)) {
 			// Several messages at once, as older versions of the protocol allow.
@@ -99,16 +106,42 @@ class McpController extends Controller {
 	 * A browser names the site a request comes from. A page of another site
 	 * must not be able to make the browser of a signed-in user ask for us.
 	 * Programs that are not browsers send no such header.
+	 *
+	 * This only matters for a caller the browser signs in by itself, with its
+	 * cookies. A caller that sends its own credentials was given them by the
+	 * user: the service of an assistant may name its own site as the origin.
 	 */
 	private function sameOrigin(): bool {
 		$origin = $this->request->getHeader('Origin');
-		if ($origin === '') {
+		if ($origin === '' || $this->request->getHeader('Authorization') !== '') {
 			return true;
 		}
 		$host = parse_url($origin, PHP_URL_HOST);
 		// The name alone is compared: the port a proxy listens on may differ from the public one.
 		$ours = strtolower((string)preg_replace('/:\d+$/', '', $this->request->getServerHost()));
 		return is_string($host) && $host !== '' && strtolower($host) === $ours;
+	}
+
+	/**
+	 * Keep what helps to find out why an assistant cannot connect: how it
+	 * presented itself, never what it presented. No credential, no name of a
+	 * user, no measure.
+	 */
+	private function trace(string $what, bool $refusal): void {
+		$sent = strtolower((string)strtok($this->request->getHeader('Authorization'), ' '));
+		$context = [
+			'app' => Application::APP_ID,
+			'what' => $what,
+			'credentials' => $sent === '' ? 'none' : (in_array($sent, ['bearer', 'basic'], true) ? $sent : 'other kind'),
+			'origin' => $this->request->getHeader('Origin') === '' ? 'none' : 'given',
+			'client' => substr((string)preg_replace('/[^\w .\/-]/', '?', $this->request->getHeader('User-Agent')), 0, 60),
+		];
+		$line = 'Health Bridge: MCP, {what}; credentials sent: {credentials}; origin: {origin}; client: {client}';
+		if ($refusal) {
+			$this->logger->warning($line, $context);
+		} else {
+			$this->logger->info($line, $context);
+		}
 	}
 
 	/**
