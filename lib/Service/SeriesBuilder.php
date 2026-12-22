@@ -34,9 +34,17 @@ class SeriesBuilder {
 	/** Periods up to this many days show one column per week, and every reading. */
 	private const WEEKLY_UNTIL = 400;
 
-	/** Width of the moving average of the trend view, in days, by length of the period. */
+	/**
+	 * Width of the moving average of the trend view, in days, by length of
+	 * the period. What the body is (weight, girths) moves slowly and needs
+	 * little smoothing. What the body does (heart, activity, sleep, stress)
+	 * changes a lot from one day to the next and needs twice as much.
+	 */
 	private const TREND_WINDOWS = [45 => 7, 120 => 14, 400 => 30];
 	private const TREND_WINDOW_LONG = 90;
+	private const TREND_WINDOWS_WIDE = [45 => 14, 120 => 30, 400 => 60];
+	private const TREND_WINDOW_LONG_WIDE = 180;
+	private const STEADY_SECTIONS = ['body', 'girth'];
 
 	/** The two blood pressure values share one chart. */
 	private const COMBINED = [
@@ -60,18 +68,22 @@ class SeriesBuilder {
 	) {
 	}
 
-	/** Days the moving average of the trend view spans; null outside the trend view. */
-	public function trendWindow(): ?int {
+	/** Days the moving average of the trend view spans for a type; null outside the trend view. */
+	public function trendWindow(string $type): ?int {
 		if (!$this->trend) {
 			return null;
 		}
+		$steady = false;
+		foreach (self::STEADY_SECTIONS as $section) {
+			$steady = $steady || in_array($type, MeasureType::SECTIONS[$section], true);
+		}
 		$days = ($this->to - $this->from) / 86400;
-		foreach (self::TREND_WINDOWS as $until => $window) {
+		foreach ($steady ? self::TREND_WINDOWS : self::TREND_WINDOWS_WIDE as $until => $window) {
 			if ($days <= $until) {
 				return $window;
 			}
 		}
-		return self::TREND_WINDOW_LONG;
+		return $steady ? self::TREND_WINDOW_LONG : self::TREND_WINDOW_LONG_WIDE;
 	}
 
 	public function totalBucket(): string {
@@ -157,7 +169,7 @@ class SeriesBuilder {
 					$daily[] = [(int)$day, $total['sum']];
 				}
 				usort($daily, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
-				$series[] = $this->entry($type, (string)$provider, $this->average($this->smooth($daily), $bucket));
+				$series[] = $this->entry($type, (string)$provider, $this->average($this->smooth($daily, $type), $bucket));
 			}
 		} else {
 			$bucket = $this->readingBucket();
@@ -165,7 +177,7 @@ class SeriesBuilder {
 				usort($points, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
 				if ($this->trend) {
 					// Several readings of one day count as one day.
-					$points = $this->smooth($this->average($points, self::BUCKET_DAY));
+					$points = $this->smooth($this->average($points, self::BUCKET_DAY), $type);
 				}
 				$series[] = $this->entry($type, (string)$provider, $bucket === null ? $points : $this->average($points, $bucket));
 			}
@@ -194,8 +206,8 @@ class SeriesBuilder {
 	 * @param list<array{0: int, 1: float}> $points one per day, oldest first
 	 * @return list<array{0: int, 1: float}>
 	 */
-	private function smooth(array $points): array {
-		$window = $this->trendWindow();
+	private function smooth(array $points, string $type): array {
+		$window = $this->trendWindow($type);
 		if ($window === null) {
 			return $points;
 		}

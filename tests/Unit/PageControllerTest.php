@@ -132,7 +132,7 @@ class PageControllerTest extends TestCase {
 		$data = $controller->series(90, 1)->getData();
 		self::assertTrue($data['trend']);
 		$steps = $data['sections'][0]['charts'][0];
-		self::assertSame(14, $steps['window']);
+		self::assertSame(30, $steps['window']);
 		self::assertSame('day', $steps['bucket']);
 		self::assertSame([7500.0, 7500.0], array_column($steps['series'][0]['points'], 1));
 

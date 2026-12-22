@@ -148,44 +148,55 @@ class SeriesBuilderTest extends TestCase {
 
 	public function testTheTrendViewSmoothsEachDayWithItsNeighbours(): void {
 		$builder = new SeriesBuilder($this->at('2026-10-28'), $this->at('2026-11-27 18:00'), $this->paris, true);
-		self::assertSame(7, $builder->trendWindow());
-		// A week of 7000 steps with one day twice as high, then a lone day.
+		self::assertSame(7, $builder->trendWindow(MeasureType::WEIGHT));
+		// A week at 70 kg with one day twice as high, then a lone day. The same for steps.
 		foreach (['10', '11', '12', '13', '14', '15', '16'] as $day) {
+			$builder->add(MeasureType::WEIGHT, 'withings', $day === '13' ? 140.0 : 70.0, $this->at('2026-11-' . $day . ' 12:00'));
 			$builder->add(MeasureType::STEPS, 'garmin', $day === '13' ? 14000.0 : 7000.0, $this->at('2026-11-' . $day . ' 12:00'));
 		}
+		$builder->add(MeasureType::WEIGHT, 'withings', 30.0, $this->at('2026-11-22 12:00'));
 		$builder->add(MeasureType::STEPS, 'garmin', 3000.0, $this->at('2026-11-22 12:00'));
-		// Two weighings on one day count as one day.
-		$builder->add(MeasureType::WEIGHT, 'withings', 72.0, $this->at('2026-11-20 07:00'));
-		$builder->add(MeasureType::WEIGHT, 'withings', 73.0, $this->at('2026-11-20 21:00'));
-		$builder->add(MeasureType::WEIGHT, 'withings', 73.5, $this->at('2026-11-21 07:00'));
+		// Two readings on one day count as one day.
+		$builder->add(MeasureType::FAT_RATIO, 'withings', 18.0, $this->at('2026-11-20 07:00'));
+		$builder->add(MeasureType::FAT_RATIO, 'withings', 19.0, $this->at('2026-11-20 21:00'));
+		$builder->add(MeasureType::FAT_RATIO, 'withings', 19.5, $this->at('2026-11-21 07:00'));
 
 		$charts = $this->charts($builder);
+		$weight = array_column($charts['weight']['series'][0]['points'], 1, 0);
+		self::assertNull($charts['weight']['bucket']);
+		self::assertSame(87.5, $weight[$this->at('2026-11-10 12:00')], 'near an end, fewer days within reach');
+		self::assertSame(80.0, $weight[$this->at('2026-11-13 12:00')], 'the peak is spread over the week');
+		self::assertSame(87.5, $weight[$this->at('2026-11-16 12:00')]);
+		self::assertSame(30.0, $weight[$this->at('2026-11-22 12:00')], 'days without a measure are not zeros');
+		self::assertCount(8, $weight);
+		// The headline of the normal view is still there for who wants it.
+		self::assertSame([$this->at('2026-11-22 12:00'), 30.0], $charts['weight']['series'][0]['latest']);
+
+		self::assertSame([
+			[$this->at('2026-11-20 12:00'), 19.0],
+			[$this->at('2026-11-21 12:00'), 19.0],
+		], $charts['fat_ratio']['series'][0]['points']);
+
+		// What changes a lot from one day to the next is smoothed over twice as many days.
+		self::assertSame(14, $builder->trendWindow(MeasureType::STEPS));
 		$steps = array_column($charts['steps']['series'][0]['points'], 1, 0);
 		self::assertSame('day', $charts['steps']['bucket']);
-		self::assertSame(8750.0, $steps[$this->at('2026-11-10 12:00')], 'near an end, fewer days within reach');
-		self::assertSame(8000.0, $steps[$this->at('2026-11-13 12:00')], 'the peak is spread over the week');
-		self::assertSame(8750.0, $steps[$this->at('2026-11-16 12:00')]);
-		self::assertSame(3000.0, $steps[$this->at('2026-11-22 12:00')], 'days without a measure are not zeros');
-		self::assertCount(8, $steps);
-		// The headline of the normal view is still there for who wants it.
-		self::assertSame([$this->at('2026-11-22 12:00'), 3000.0], $charts['steps']['series'][0]['latest']);
-
-		self::assertNull($charts['weight']['bucket']);
-		self::assertSame([
-			[$this->at('2026-11-20 12:00'), 73.0],
-			[$this->at('2026-11-21 12:00'), 73.0],
-		], $charts['weight']['series'][0]['points']);
+		self::assertSame(8000.0, $steps[$this->at('2026-11-10 12:00')], 'the whole week is within reach');
+		self::assertSame(7375.0, $steps[$this->at('2026-11-16 12:00')], 'and so is the lone day, six days later');
+		self::assertSame(5666.667, $steps[$this->at('2026-11-22 12:00')]);
 	}
 
 	public function testTheTrendWindowGrowsWithThePeriod(): void {
-		self::assertNull($this->builder('2026-10-28', '2026-11-27')->trendWindow());
+		self::assertNull($this->builder('2026-10-28', '2026-11-27')->trendWindow(MeasureType::WEIGHT));
 		$trend = fn (string $from): SeriesBuilder => new SeriesBuilder($this->at($from), $this->at('2026-11-27'), $this->paris, true);
-		self::assertSame(14, $trend('2026-08-29')->trendWindow());
-		self::assertSame(30, $trend('2025-11-27')->trendWindow());
+		$windows = static fn (SeriesBuilder $builder): array => array_map($builder->trendWindow(...), [MeasureType::WEIGHT, MeasureType::GIRTH_WAIST, MeasureType::RESTING_HEART_RATE, MeasureType::SLEEP_DURATION]);
+		self::assertSame([7, 7, 14, 14], $windows($trend('2026-10-28')));
+		self::assertSame([14, 14, 30, 30], $windows($trend('2026-08-29')));
+		self::assertSame([30, 30, 60, 60], $windows($trend('2025-11-27')));
+		self::assertSame([90, 90, 180, 180], $windows($trend('2019-03-03')));
 		// One point per day up to a year: a line carries them.
 		self::assertSame('day', $trend('2025-11-27')->totalBucket());
 		self::assertNull($trend('2025-11-27')->readingBucket());
-		self::assertSame(90, $trend('2019-03-03')->trendWindow());
 		self::assertSame('week', $trend('2019-03-03')->totalBucket());
 		self::assertSame('week', $trend('2019-03-03')->readingBucket());
 	}

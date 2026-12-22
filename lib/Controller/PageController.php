@@ -113,7 +113,7 @@ class PageController extends Controller {
 			foreach ($section['charts'] as $chart) {
 				$charts[] = $this->describe($chart) + [
 					'main' => in_array($chart['id'], MeasureType::MAIN[$section['section']] ?? [], true),
-					'window' => $builder->trendWindow(),
+					'window' => $builder->trendWindow($chart['id']),
 				];
 				foreach ($chart['series'] as $one) {
 					$sources[$one['provider']] = true;

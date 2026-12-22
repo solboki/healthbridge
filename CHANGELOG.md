@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1
+
+- Trend view: heart, activity, sleep, stress and training are smoothed over twice as many days (14, 30, 60 or 180) as body and girth measures, which keep 7, 14, 30 or 90.
+
 ## 0.10.0
 
 - Charts page: each section shows its main measures first; the others wait behind "Other measures", which the page remembers once unfolded.
