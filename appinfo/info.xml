@@ -9,15 +9,22 @@
 - Your server talks directly to the manufacturer. No third-party relay.
 - Access tokens are stored encrypted.
 - Import of a file for what has no connection: export of Apple Health, CSV file of Renpho.
-- Charts of your weight, heart, activity and sleep, over the period you choose.
-- Your data is yours: read-only API, CSV and JSON export, one-click deletion.]]></description>
-	<version>0.12.0</version>
-	<licence>agpl</licence>
+- Charts of your weight, heart, activity and sleep, over the period you choose, with a trend view that smooths daily ups and downs.
+- Your data is yours: read-only API, CSV and JSON export, one-click deletion.
+- An assistant that speaks MCP (Model Context Protocol) can read your measures, if you give it an app password. Read-only.
+
+What leaves your server: requests to the manufacturers you connect, and nothing else. Garmin and Renpho offer no official access to individuals: their connections are unofficial, optional, and may stop working without notice.
+
+Interface in English, French, German, Spanish, Italian, Dutch and Portuguese.]]></description>
+	<version>0.12.1</version>
+	<licence>AGPL-3.0-or-later</licence>
 	<author>Boris Solodki</author>
 	<namespace>HealthBridge</namespace>
 	<category>integration</category>
 	<category>tools</category>
-	<bugs>https://github.com/CHANGE-ME/healthbridge/issues</bugs>
+	<website>https://github.com/solboki/healthbridge</website>
+	<bugs>https://github.com/solboki/healthbridge/issues</bugs>
+	<repository type="git">https://github.com/solboki/healthbridge.git</repository>
 	<dependencies>
 		<php min-version="8.2"/>
 		<nextcloud min-version="33" max-version="35"/>
@@ -25,6 +32,12 @@
 	<background-jobs>
 		<job>OCA\HealthBridge\BackgroundJob\SyncJob</job>
 	</background-jobs>
+	<settings>
+		<admin>OCA\HealthBridge\Settings\Admin</admin>
+		<admin-section>OCA\HealthBridge\Settings\Section</admin-section>
+		<personal>OCA\HealthBridge\Settings\Personal</personal>
+		<personal-section>OCA\HealthBridge\Settings\Section</personal-section>
+	</settings>
 	<navigations>
 		<navigation>
 			<name>Health</name>
@@ -32,10 +45,4 @@
 			<icon>app.svg</icon>
 		</navigation>
 	</navigations>
-	<settings>
-		<admin>OCA\HealthBridge\Settings\Admin</admin>
-		<admin-section>OCA\HealthBridge\Settings\Section</admin-section>
-		<personal>OCA\HealthBridge\Settings\Personal</personal>
-		<personal-section>OCA\HealthBridge\Settings\Section</personal-section>
-	</settings>
 </info>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+
+- Ready for the Nextcloud app store: the description says what leaves the server and which connections are unofficial, the licence is written the current way (`AGPL-3.0-or-later`), and the addresses of the repository and of the bug tracker are the real ones.
+- `SECURITY.md` says how to report a vulnerability privately.
+
 ## 0.12.0
 
 - The interface is now also in German (informal `de` and formal `de_DE`), Spanish, Italian, Dutch and Portuguese (`pt_PT` and `pt_BR`), beside French and English. These translations were written with the help of a machine and have not been reviewed by native speakers: corrections are welcome.
