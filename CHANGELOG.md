@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+
+- The interface is now also in German (informal `de` and formal `de_DE`), Spanish, Italian, Dutch and Portuguese (`pt_PT` and `pt_BR`), beside French and English. These translations were written with the help of a machine and have not been reviewed by native speakers: corrections are welcome.
+- A test holds every language against the French one: same texts, same placeholders, same content in the file for the browser. `tests/tools/l10n.py` writes the two files of a language.
+- Margins and paddings follow the direction of writing, for languages written from right to left.
+
 ## 0.11.2
 
 - Charts: from 90 days on, the axis of dates names months with their year only ("juin 15", "déc. 26"), at both ends and between them. Days are named on the 30-day view only.

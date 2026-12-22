@@ -202,7 +202,9 @@ node tests/js/charts.smoke.js     # page des graphiques dans un faux navigateur
 node tests/js/personal.import.js  # envoi d'un fichier dans un faux navigateur
 ```
 
-Le code et ses commentaires sont en anglais, comme le veut l'usage des applications Nextcloud. L'interface est traduite en français (`l10n/`).
+Le code et ses commentaires sont en anglais, comme le veut l'usage des applications Nextcloud. L'interface existe en anglais, français, allemand (familier `de` et formel `de_DE`), espagnol, italien, néerlandais et portugais (`pt_PT` et `pt_BR`). Les fichiers sont dans `l10n/`.
+
+Seul le français a été relu par une personne dont c'est la langue. Les autres traductions ont été écrites avec l'aide d'une machine : les corrections sont les bienvenues. Pour ajouter ou corriger une langue, écrivez un fichier JSON simple `{"texte anglais": "traduction"}` puis lancez `python3 tests/tools/l10n.py <langue> <fichier>` ; il fabrique les deux fichiers attendus par Nextcloud, et un test vérifie qu'aucun texte ne manque.
 
 ## Licence
 

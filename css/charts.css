@@ -69,7 +69,7 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 }
 
 .hb-filter-label {
-	margin-right: 4px;
+	margin-inline-end: 4px;
 	color: var(--hb-text-secondary);
 }
 
@@ -200,7 +200,7 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 }
 
 .hb-stat-date {
-	margin-left: 6px;
+	margin-inline-start: 6px;
 }
 
 .hb-legend {
@@ -345,7 +345,8 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 
 .hb-table th,
 .hb-table td {
-	padding: 4px 12px 4px 0;
+	padding: 4px 0;
+	padding-inline-end: 12px;
 	border-bottom: 1px solid var(--color-border, #ededed);
 	text-align: start;
 	white-space: nowrap;
@@ -371,7 +372,8 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 
 .hb-workouts-table th,
 .hb-workouts-table td {
-	padding: 6px 16px 6px 0;
+	padding: 6px 0;
+	padding-inline-end: 16px;
 }
 
 .hb-workouts-table .hb-workout-name {

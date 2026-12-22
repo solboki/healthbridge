@@ -22,7 +22,8 @@
 
 .healthbridge-summary th,
 .healthbridge-summary td {
-	padding: 4px 24px 4px 0;
+	padding: 4px 0;
+	padding-inline-end: 24px;
 	text-align: start;
 }
 
