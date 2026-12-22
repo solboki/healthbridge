@@ -179,6 +179,20 @@ const data = {
 		assert.ok(!/NaN|undefined|Invalid|\{\w+\}/.test(card.textContent), card.textContent)
 	})
 	const [weight, pressure, resting, steps, sleep] = cards
+	// The axis of dates names its two ends, and round dates between them that touch nothing.
+	cards.forEach((card) => {
+		const dates = card.querySelectorAll('.hb-tick').filter((n) => n.getAttribute('text-anchor') !== 'end' || n.getAttribute('dominant-baseline') === null)
+			.filter((n) => n.getAttribute('dominant-baseline') === null)
+		assert.equal(dates[0].getAttribute('text-anchor'), 'start')
+		assert.match(dates[0].text, /^29\/08\/26$/)
+		assert.equal(dates[1].getAttribute('text-anchor'), 'end')
+		assert.match(dates[1].text, /^27\/11\/26$/)
+		const between = dates.slice(2)
+		assert.deepEqual(between.map((n) => n.text), ['1 oct.', '15 oct.', '1 nov.'], 'the 1st and the 15th of the months between, where they touch nothing')
+		const boxes = [[48, 48 + 50], ...between.map((n) => [Number(n.getAttribute('x')) - n.text.length * 3.1, Number(n.getAttribute('x')) + n.text.length * 3.1]), [404 - 50, 404]]
+		boxes.forEach((box, i) => assert.ok(i === 0 || boxes[i - 1][1] < box[0], 'labels do not overlap: ' + JSON.stringify(boxes)))
+		assert.equal(card.querySelectorAll('.hb-tickmark').length, 8, 'a mark under each date, named or not')
+	})
 	// Weight: one line, one dot, no legend, value with a French comma.
 	assert.equal(weight.querySelectorAll('.hb-line').length, 1)
 	assert.equal(weight.querySelectorAll('.hb-legend').length, 0)

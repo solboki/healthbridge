@@ -270,6 +270,11 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 	stroke-width: 1;
 }
 
+.hb-svg .hb-tickmark {
+	stroke: var(--hb-axis);
+	stroke-width: 1;
+}
+
 .hb-svg .hb-tick {
 	fill: var(--hb-text-secondary);
 	font-size: 11px;

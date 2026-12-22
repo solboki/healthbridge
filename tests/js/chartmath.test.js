@@ -60,4 +60,13 @@ assert.equal(curve.split(' C').length - 1, 3)
 // Points on a straight line give a straight line: every control point stays on it.
 assert.equal(math.smoothPath([[0, 0], [30, 30], [60, 60]]), 'M0.0,0.0 C5.0,5.0 20.0,20.0 30.0,30.0 C40.0,40.0 55.0,55.0 60.0,60.0')
 
+// Labels of an axis: none touches another, nor the two ends; as many as fit, regularly spaced.
+const labelsAt = (centres, width) => centres.map((centre) => ({ centre, width }))
+assert.deepEqual(math.fitLabels(labelsAt([50, 100, 150, 200], 30), [], 6), [0, 1, 2, 3])
+assert.deepEqual(math.fitLabels(labelsAt([50, 100, 150, 200], 30), [[0, 40], [205, 250]], 6), [1, 2], 'the ends come first')
+assert.deepEqual(math.fitLabels(labelsAt([50, 80, 110, 140, 170], 40), [], 6), [0, 2, 4], 'every second one')
+assert.deepEqual(math.fitLabels(labelsAt([50, 80, 110, 140], 40), [[0, 35]], 6), [1, 3], 'the regular choice that keeps most')
+assert.deepEqual(math.fitLabels(labelsAt([50], 30), [[0, 300]], 6), [])
+assert.deepEqual(math.fitLabels([], [], 6), [])
+
 console.log('chartmath: all checks passed')

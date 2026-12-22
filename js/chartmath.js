@@ -108,6 +108,24 @@
 			}
 			return ticks
 		}
+		if (days <= 200 && wanted >= 6) {
+			// A few months, and room asked for many dates: the 1st and the 15th of each month.
+			const cursor = new Date(from * 1000)
+			cursor.setHours(0, 0, 0, 0)
+			cursor.setDate(1)
+			for (let i = 0; cursor.getTime() / 1000 <= to && i < 100; i++) {
+				if (cursor.getTime() / 1000 >= from) {
+					ticks.push({ time: cursor.getTime() / 1000, kind: 'day' })
+				}
+				if (cursor.getDate() === 1) {
+					cursor.setDate(15)
+				} else {
+					cursor.setDate(1)
+					cursor.setMonth(cursor.getMonth() + 1)
+				}
+			}
+			return ticks
+		}
 		const months = days / 30.44
 		let stepMonths = 1
 		for (const candidate of [1, 2, 3, 6, 12, 24, 60, 120]) {
@@ -152,12 +170,45 @@
 		return path
 	}
 
+	/**
+	 * Which labels of an axis to write so that none touches another.
+	 * `labels` are the candidates, as { centre, width } in pixels, in order.
+	 * `taken` are stretches already used, as [start, end] (the two ends of
+	 * the axis). Returns the indexes to keep: as many as fit, regularly
+	 * spaced (every one, else every second one, and so on).
+	 */
+	function fitLabels(labels, taken, gap) {
+		const space = gap === undefined ? 6 : gap
+		const box = (label) => [label.centre - label.width / 2, label.centre + label.width / 2]
+		const apart = (a, b) => a[1] + space <= b[0] || b[1] + space <= a[0]
+		const free = []
+		labels.forEach((label, index) => {
+			if ((taken || []).every((stretch) => apart(box(label), stretch))) {
+				free.push(index)
+			}
+		})
+		for (let stride = 1; stride <= free.length; stride++) {
+			let best = []
+			for (let start = 0; start < stride; start++) {
+				const kept = free.filter((index, rank) => rank % stride === start)
+				const fits = kept.every((index, rank) => rank === 0 || apart(box(labels[kept[rank - 1]]), box(labels[index])))
+				if (fits && kept.length > best.length) {
+					best = kept
+				}
+			}
+			if (best.length > 0) {
+				return best
+			}
+		}
+		return []
+	}
+
 	/** Length of a bucket in seconds, to size the columns. */
 	function bucketSeconds(bucket) {
 		return bucket === 'month' ? 30.44 * DAY : bucket === 'week' ? 7 * DAY : DAY
 	}
 
-	const api = { niceStep, durationStep, valueAxis, scale, nearest, hoursMinutes, timeTicks, bucketSeconds, smoothPath }
+	const api = { niceStep, durationStep, valueAxis, scale, nearest, hoursMinutes, timeTicks, bucketSeconds, smoothPath, fitLabels }
 	root.HealthBridgeMath = api
 	if (typeof module !== 'undefined' && module.exports) {
 		module.exports = api

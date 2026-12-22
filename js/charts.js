@@ -62,6 +62,8 @@ document.addEventListener('DOMContentLoaded', () => {
 	const fullDayFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'long', year: 'numeric' }), 'en')
 	const monthFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { month: 'short', year: '2-digit' }), 'en')
 	const fullMonthFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { month: 'long', year: 'numeric' }), 'en')
+	const monthOnlyFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { month: 'short' }), 'en')
+	const shortDateFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { day: '2-digit', month: '2-digit', year: '2-digit' }), 'en')
 	const yearFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { year: 'numeric' }), 'en')
 	const timeFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }), 'en')
 	const numberFormats = {}
@@ -189,17 +191,37 @@ document.addEventListener('DOMContentLoaded', () => {
 			label.textContent = formatTick(chart, tick, axis.step)
 			picture.appendChild(label)
 		})
-		// Date labels.
-		math.timeTicks(period.from, period.to, innerWidth < 420 ? 3 : 5).forEach((tick) => {
-			const position = x(tick.time)
-			if (position < margin.left + 12 || position > margin.left + innerWidth - 12) {
-				return
-			}
-			const label = svg('text', { class: 'hb-tick', x: position, y: height - 8, 'text-anchor': 'middle' })
-			const date = new Date(tick.time * 1000)
-			label.textContent = tick.kind === 'year' ? yearFormat.format(date) : tick.kind === 'month' ? monthFormat.format(date) : dayFormat.format(date)
+		// Date labels: the first and the last day of the period at both ends,
+		// and between them as many round dates as there is room for.
+		// More dates are marked than named: the marks keep the rhythm where a name would not fit.
+		const days = (period.to - period.from) / 86400
+		const bottom = margin.top + innerHeight
+		const right = margin.left + innerWidth
+		const widthOf = (words) => words.length * 6.2 // about, at this size of text
+		const mark = (position) => picture.appendChild(svg('line', { class: 'hb-tickmark', x1: position, x2: position, y1: bottom, y2: bottom + 4 }))
+		const write = (position, anchor, words) => {
+			const label = svg('text', { class: 'hb-tick', x: position, y: height - 8, 'text-anchor': anchor })
+			label.textContent = words
 			picture.appendChild(label)
-		})
+		}
+		// With the year at both ends, a month between them needs no year of its own.
+		const endOf = (time) => (days <= 62 ? dayFormat : shortDateFormat).format(new Date(time * 1000))
+		const first = endOf(period.from)
+		const last = endOf(period.to)
+		mark(margin.left)
+		mark(right)
+		write(margin.left, 'start', first)
+		write(right, 'end', last)
+		const between = math.timeTicks(period.from, period.to, 12).map((tick) => {
+			const date = new Date(tick.time * 1000)
+			const words = tick.kind === 'year' ? yearFormat.format(date)
+				: tick.kind === 'day' ? dayFormat.format(date)
+					: days <= 400 ? monthOnlyFormat.format(date) : monthFormat.format(date)
+			return { centre: x(tick.time), width: widthOf(words), words }
+		}).filter((label) => label.centre > margin.left + 2 && label.centre < right - 2)
+		between.forEach((label) => mark(label.centre))
+		math.fitLabels(between, [[margin.left, margin.left + widthOf(first)], [right - widthOf(last), right]], 8)
+			.forEach((index) => write(between[index].centre, 'middle', between[index].words))
 
 		// Marks.
 		const baseline = y(axis.min)

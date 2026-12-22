@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+
+- Charts: the axis of dates names the first and the last day of the period at its two ends, and as many dates between them as fit without touching (days, the 1st and 15th of months, months or years, by length of the period). A small mark stands under every date, named or not.
+
 ## 0.11.0
 
 - Trend view: three strengths instead of one switch. "Medium" is the former trend view; "Light" averages over half as many days.
