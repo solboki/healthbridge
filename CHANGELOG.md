@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- Charts page: each section shows its main measures first; the others wait behind "Other measures", which the page remembers once unfolded.
+- Charts page: one button per source at the top, to show or hide the measures and workouts of a source. Shown only when at least two sources have something in the period.
+- Charts page: a "Trend" view. Every measure becomes one value per day, then a moving average over the measured days around each day (7, 14, 30 or 90 days, by length of the period). Charts are lines, and each tells how far the measure moved over the period.
+
 ## 0.9.1
 
 - MCP: a caller that sends its own credentials is no longer refused because it names another site as its origin. The check stays for callers signed in by the cookies of a browser.

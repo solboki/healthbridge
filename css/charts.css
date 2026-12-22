@@ -64,10 +64,54 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 	gap: 4px;
 }
 
-.hb-period[aria-pressed="true"] {
+.hb-period[aria-pressed="true"],
+.hb-trend[aria-pressed="true"] {
 	background-color: var(--color-primary-element, #00679e);
 	border-color: var(--color-primary-element, #00679e);
 	color: var(--color-primary-element-text, #ffffff);
+}
+
+.hb-sources {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+/* A source is on or off: its name stays readable, its colour key says which line is its own. */
+.hb-source {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.hb-source[aria-pressed="false"] {
+	opacity: 0.55;
+	text-decoration: line-through;
+}
+
+.hb-source[aria-pressed="false"] .hb-key {
+	background-color: var(--hb-axis);
+}
+
+.hb-more {
+	margin-top: 12px;
+}
+
+.hb-more > summary {
+	width: fit-content;
+	padding: 6px 0;
+	color: var(--hb-text-secondary);
+	cursor: pointer;
+}
+
+.hb-more[open] > summary {
+	margin-bottom: 8px;
+}
+
+.hb-change {
+	margin: -4px 0 8px;
+	color: var(--hb-text-secondary);
+	font-size: 13px;
 }
 
 .hb-import,

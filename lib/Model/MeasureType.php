@@ -372,6 +372,23 @@ final class MeasureType {
 		],
 	];
 
+	/**
+	 * What the charts page shows first in each section. The other types of the
+	 * section wait behind "Other measures". Blood pressure is named by its
+	 * systolic value, which carries the chart of both.
+	 *
+	 * @var array<string, list<string>> section => types
+	 */
+	public const MAIN = [
+		'body' => [self::WEIGHT, self::FAT_RATIO, self::MUSCLE_MASS],
+		'girth' => [self::GIRTH_WAIST, self::GIRTH_CHEST, self::GIRTH_HIP],
+		'heart' => [self::BP_SYSTOLIC, self::RESTING_HEART_RATE, self::VO2_MAX],
+		'activity' => [self::STEPS, self::ACTIVE_CALORIES, self::DISTANCE],
+		'sleep' => [self::SLEEP_DURATION, self::SLEEP_SCORE, self::SLEEP_DEEP_DURATION],
+		'stress' => [self::STRESS_AVG, self::BODY_BATTERY_HIGH],
+		'training' => [self::TRAINING_READINESS, self::WORKOUT_DURATION, self::WORKOUT_TRAINING_LOAD],
+	];
+
 	/** @var array<string, string> section => English title, translated by the caller */
 	public const SECTION_TITLES = [
 		'body' => 'Body',

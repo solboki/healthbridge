@@ -78,24 +78,24 @@ class PageController extends Controller {
 	 * CSRF check so that no other site can read it on behalf of the user.
 	 */
 	#[NoAdminRequired]
-	public function series(int $days = 90): JSONResponse {
+	public function series(int $days = 90, int $trend = 0): JSONResponse {
 		if ($this->userId === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
-		return new JSONResponse($this->data($this->userId, in_array($days, self::PERIODS, true) ? $days : 90));
+		return new JSONResponse($this->data($this->userId, in_array($days, self::PERIODS, true) ? $days : 90, $trend === 1));
 	}
 
 	/**
 	 * @return array<string, mixed>
 	 */
-	public function data(string $userId, int $days): array {
+	public function data(string $userId, int $days, bool $trend = false): array {
 		$now = $this->time->getTime();
 		$zone = $this->timeZone->getTimeZone();
 		$from = $days > 0
 			? $now - $days * 86400
 			: ($this->measures->oldest($userId) ?? $now - 30 * 86400);
 
-		$builder = new SeriesBuilder($from, $now, $zone);
+		$builder = new SeriesBuilder($from, $now, $zone, $trend);
 		for ($offset = 0; ; $offset += self::CHUNK) {
 			$rows = $this->measures->findForUser($userId, null, $from, $now, self::CHUNK, $offset);
 			foreach ($rows as $row) {
@@ -107,10 +107,17 @@ class PageController extends Controller {
 		}
 
 		$sections = [];
+		$sources = [];
 		foreach ($builder->build() as $section) {
 			$charts = [];
 			foreach ($section['charts'] as $chart) {
-				$charts[] = $this->describe($chart);
+				$charts[] = $this->describe($chart) + [
+					'main' => in_array($chart['id'], MeasureType::MAIN[$section['section']] ?? [], true),
+					'window' => $builder->trendWindow(),
+				];
+				foreach ($chart['series'] as $one) {
+					$sources[$one['provider']] = true;
+				}
 			}
 			$sections[] = [
 				'id' => $section['section'],
@@ -118,13 +125,25 @@ class PageController extends Controller {
 				'charts' => $charts,
 			];
 		}
+		$workouts = $this->workoutList($userId, $from, $now);
+		foreach ($workouts as $workout) {
+			$sources[$workout['provider']] = true;
+		}
+		// Every source with something in the period, for the filter at the top of the page.
+		$named = [];
+		foreach (array_keys($sources) as $id) {
+			$named[] = ['id' => (string)$id, 'name' => $this->sourceName((string)$id)];
+		}
+		usort($named, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']) ?: strcmp($a['id'], $b['id']));
 		return [
 			'from' => $from,
 			'to' => $now,
 			'days' => $days,
+			'trend' => $trend,
 			'timezone' => $zone->getName(),
+			'sources' => $named,
 			'sections' => $sections,
-			'workouts' => $this->workoutList($userId, $from, $now),
+			'workouts' => $workouts,
 		];
 	}
 
@@ -141,6 +160,7 @@ class PageController extends Controller {
 				'sport' => Sport::isKnown($workout['sport']) ? $this->l10n->t(Sport::label($workout['sport'])) : Sport::label($workout['sport']),
 				'name' => $workout['name'] ?? '',
 				'source' => $this->sourceName($workout['provider']),
+				'provider' => $workout['provider'],
 				'duration' => $figure(MeasureType::WORKOUT_DURATION),
 				'distance' => $figure(MeasureType::WORKOUT_DISTANCE),
 				'calories' => $figure(MeasureType::WORKOUT_CALORIES),

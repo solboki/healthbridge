@@ -21,6 +21,11 @@ $periodLabels = [
 					</button>
 				<?php endforeach; ?>
 			</div>
+			<button type="button" class="hb-trend" aria-pressed="false"
+					title="<?php p($l->t('Smooths the ups and downs of single days to show the direction: each point is the average of the days around it.')); ?>">
+				<?php p($l->t('Trend')); ?>
+			</button>
+			<div class="hb-sources" role="group" aria-label="<?php p($l->t('Sources shown')); ?>" hidden></div>
 		</header>
 
 		<p class="hb-import" role="status" hidden></p>
@@ -75,6 +80,11 @@ $periodLabels = [
 				  data-import-reading="<?php p($l->t('A file you sent is being read since %s. The new measures will appear on this page by themselves.', ['{time}'])); ?>"
 				  data-import-done="<?php p($l->t('Import finished (%1$s). Measures added or corrected: %2$s.', ['{date}', '{added}'])); ?>"
 				  data-import-failed="<?php p($l->t('The import of %s failed. The settings give the reason, under "Import a file".', ['{date}'])); ?>"
+				  data-others="<?php p($l->t('Other measures (%s)', ['{count}'])); ?>"
+				  data-trend-over="<?php p($l->t('trend, average over %s days', ['{days}'])); ?>"
+				  data-trend-latest="<?php p($l->t('Trend on %s', ['{date}'])); ?>"
+				  data-trend-change="<?php p($l->t('%1$s since %2$s', ['{change}', '{date}'])); ?>"
+				  data-trend-stable="<?php p($l->t('Stable since %s', ['{date}'])); ?>"
 				  data-chart-of="<?php p($l->t('Chart: %s. Use the left and right arrow keys to read the values.', ['{title}'])); ?>"></template>
 	</div>
 </div>

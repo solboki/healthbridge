@@ -15,6 +15,34 @@ document.addEventListener('DOMContentLoaded', () => {
 	const workouts = root.querySelector('.hb-workouts')
 	const SVG = 'http://www.w3.org/2000/svg'
 	const STORAGE_KEY = 'healthbridge.period'
+	const TREND_KEY = 'healthbridge.trend'
+	const HIDDEN_KEY = 'healthbridge.sources.hidden'
+	const OPEN_KEY = 'healthbridge.sections.open'
+
+	// What the reader chose on this device. Private browsing: simply not remembered.
+	const remembered = (key, fallback) => {
+		try {
+			const saved = window.localStorage.getItem(key)
+			return saved === null ? fallback : saved
+		} catch (error) {
+			return fallback
+		}
+	}
+	const remember = (key, value) => {
+		try {
+			window.localStorage.setItem(key, value)
+		} catch (error) {
+			// Nothing to do.
+		}
+	}
+	const rememberedSet = (key) => {
+		try {
+			const list = JSON.parse(remembered(key, '[]'))
+			return new Set(Array.isArray(list) ? list.map(String) : [])
+		} catch (error) {
+			return new Set()
+		}
+	}
 
 	// Colour follows the source, never its rank: a source keeps its colour
 	// whatever else is on the chart. Slots are defined in charts.css.
@@ -94,7 +122,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (chart.bucket === 'week') {
 			return fill(text.weekOf, { date: fullDayFormat.format(new Date((time - 3 * 86400) * 1000)) })
 		}
-		return chart.total ? fullDayFormat.format(date) : timeFormat.format(date)
+		return chart.total || chart.window ? fullDayFormat.format(date) : timeFormat.format(date)
 	}
 
 	const slotOf = (chart, series, index) => {
@@ -111,7 +139,9 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (chart.unit && !chart.duration) {
 			parts.push(chart.unit)
 		}
-		if (chart.total) {
+		if (chart.window) {
+			parts.push(fill(text.trendOver, { days: chart.window }))
+		} else if (chart.total) {
 			parts.push(chart.bucket === 'month' ? text.totalMonth : chart.bucket === 'week' ? text.totalWeek : text.totalDay)
 		} else if (chart.bucket === 'week') {
 			parts.push(text.readingWeek)
@@ -128,7 +158,8 @@ document.addEventListener('DOMContentLoaded', () => {
 		const innerWidth = width - margin.left - margin.right
 		const innerHeight = height - margin.top - margin.bottom
 
-		const columns = chart.total && chart.series.length === 1
+		// A trend is a line, whatever it smooths: columns would bring the steps back.
+		const columns = chart.total && chart.series.length === 1 && !chart.window
 		let low = Infinity
 		let high = -Infinity
 		const times = new Set()
@@ -138,7 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			times.add(point[0])
 		}))
 		const sortedTimes = Array.from(times).sort((a, b) => a - b)
-		const axis = math.valueAxis(low, high, { fromZero: chart.total, duration: chart.duration, count: 4 })
+		const axis = math.valueAxis(low, high, { fromZero: chart.total && !chart.window, duration: chart.duration, count: 4 })
 		const y = math.scale(axis.min, axis.max, margin.top + innerHeight, margin.top)
 		const x = math.scale(period.from, period.to, margin.left, margin.left + innerWidth)
 
@@ -325,16 +356,27 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 		card.appendChild(head)
 
-		// Headline: the most recent value of each series.
-		const newest = chart.series.reduce((time, series) => Math.max(time, series.latest[0]), 0)
+		// Headline: the most recent value of each series. In trend view, where
+		// the smoothed line ends, and how far it moved over the period.
+		const ending = (series) => (chart.window ? series.points[series.points.length - 1] : series.latest)
+		const newest = chart.series.reduce((time, series) => Math.max(time, ending(series)[0]), 0)
 		const stat = el('p', 'hb-stat')
-		const values = chart.series.filter((series) => chart.byType || series.latest[0] === newest)
-		stat.appendChild(el('strong', 'hb-stat-value', values.map((series) => formatValue(chart, series.latest[1])).join(' / ')))
+		const values = chart.series.filter((series) => chart.byType || ending(series)[0] === newest)
+		stat.appendChild(el('strong', 'hb-stat-value', values.map((series) => formatValue(chart, ending(series)[1])).join(' / ')))
 		if (chart.unit && !chart.duration) {
 			stat.appendChild(el('span', 'hb-stat-unit', chart.unit))
 		}
-		stat.appendChild(el('span', 'hb-stat-date', fill(text.latest, { date: fullDayFormat.format(new Date(newest * 1000)) })))
+		stat.appendChild(el('span', 'hb-stat-date', fill(chart.window ? text.trendLatest : text.latest, { date: fullDayFormat.format(new Date(newest * 1000)) })))
 		card.appendChild(stat)
+		if (chart.window && values.length === 1 && values[0].points.length > 1) {
+			const start = values[0].points[0]
+			const moved = ending(values[0])[1] - start[1]
+			const since = fullDayFormat.format(new Date(start[0] * 1000))
+			const size = withUnit(chart, Math.abs(moved))
+			card.appendChild(el('p', 'hb-change', size === withUnit(chart, 0)
+				? fill(text.trendStable, { date: since })
+				: fill(text.trendChange, { change: (moved > 0 ? '+' : '\u2212') + size, date: since })))
+		}
 
 		// With one series the title already says what is drawn.
 		if (chart.series.length > 1) {
@@ -350,7 +392,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 		const plot = el('div', 'hb-plot')
 		card.appendChild(plot)
-		redraws.push(() => draw(chart, plot, period))
+		redraws.push({ card, run: () => draw(chart, plot, period) })
 
 		const details = el('details', 'hb-details')
 		details.appendChild(el('summary', '', text.table))
@@ -387,42 +429,134 @@ document.addEventListener('DOMContentLoaded', () => {
 		})
 	}
 
+	const sourcesBox = root.querySelector('.hb-sources')
+	const hiddenSources = rememberedSet(HIDDEN_KEY)
+	const openSections = rememberedSet(OPEN_KEY)
+	let lastData = null
+
+	/** A chart behind a closed "Other measures" has no width yet: it is drawn when shown. */
+	const drawn = (entry) => {
+		const fold = entry.fold
+		if (!fold || fold.open) {
+			entry.run()
+		}
+	}
+
+	/** One button per source that has something in the period; all are on at first. */
+	const renderSources = (list) => {
+		if (!sourcesBox) {
+			return
+		}
+		sourcesBox.textContent = ''
+		sourcesBox.hidden = list.length < 2
+		list.forEach((source) => {
+			const button = el('button', 'hb-source')
+			button.setAttribute('type', 'button')
+			button.setAttribute('aria-pressed', String(!hiddenSources.has(source.id)))
+			button.appendChild(el('span', 'hb-key hb-bg-' + (PROVIDER_SLOTS[source.id] || OTHER_SLOT)))
+			button.appendChild(el('span', '', source.name))
+			button.addEventListener('click', () => {
+				if (hiddenSources.has(source.id)) {
+					hiddenSources.delete(source.id)
+				} else {
+					hiddenSources.add(source.id)
+				}
+				// A page without any source says nothing: switching the last one off brings all back.
+				if (list.every((one) => hiddenSources.has(one.id))) {
+					hiddenSources.clear()
+				}
+				remember(HIDDEN_KEY, JSON.stringify(Array.from(hiddenSources)))
+				render(lastData)
+			})
+			sourcesBox.appendChild(button)
+		})
+	}
+
 	const render = (data) => {
+		lastData = data
 		redraws.length = 0
 		sections.textContent = ''
-		const list = Array.isArray(data.workouts) ? data.workouts : []
+		const sources = Array.isArray(data.sources) ? data.sources : []
+		// A source hidden earlier may have nothing in this period: never hide everything.
+		const allHidden = sources.length > 0 && sources.every((source) => hiddenSources.has(source.id))
+		const visible = (provider) => allHidden || !hiddenSources.has(provider)
+		if (allHidden) {
+			hiddenSources.clear()
+		}
+		renderSources(sources)
+
+		const list = (Array.isArray(data.workouts) ? data.workouts : []).filter((workout) => !workout.provider || visible(workout.provider))
 		renderWorkouts(list)
-		empty.hidden = data.sections.length > 0 || list.length > 0
 		const period = { from: data.from, to: data.to }
+		let cards = 0
 		data.sections.forEach((section) => {
+			const charts = section.charts
+				.map((chart) => Object.assign({}, chart, { series: chart.series.filter((series) => visible(series.provider) && series.points.length > 0) }))
+				.filter((chart) => chart.series.length > 0)
+			if (charts.length === 0) {
+				return
+			}
+			cards += charts.length
+			// The main measures first; the others wait folded. A section always shows something.
+			let main = charts.filter((chart) => chart.main)
+			if (main.length === 0) {
+				main = [charts[0]]
+			}
+			const others = charts.filter((chart) => !main.includes(chart))
+
 			const block = el('section', 'hb-section')
 			block.appendChild(el('h3', 'hb-section-title', section.title))
 			const grid = el('div', 'hb-grid')
-			section.charts.forEach((chart) => grid.appendChild(buildCard(chart, period)))
+			main.forEach((chart) => grid.appendChild(buildCard(chart, period)))
 			block.appendChild(grid)
+			if (others.length > 0) {
+				const fold = el('details', 'hb-more')
+				fold.open = openSections.has(String(section.id))
+				fold.appendChild(el('summary', '', fill(text.others, { count: others.length })))
+				const more = el('div', 'hb-grid')
+				const from = redraws.length
+				others.forEach((chart) => more.appendChild(buildCard(chart, period)))
+				const mine = redraws.slice(from)
+				mine.forEach((entry) => {
+					entry.fold = fold
+				})
+				fold.appendChild(more)
+				fold.addEventListener('toggle', () => {
+					if (fold.open) {
+						openSections.add(String(section.id))
+						mine.forEach(drawn)
+					} else {
+						openSections.delete(String(section.id))
+					}
+					remember(OPEN_KEY, JSON.stringify(Array.from(openSections)))
+				})
+				block.appendChild(fold)
+			}
 			sections.appendChild(block)
 		})
+		empty.hidden = cards > 0 || list.length > 0
 		// Cards must be in the page before they are measured and drawn.
-		redraws.forEach((redraw) => redraw())
+		redraws.forEach(drawn)
 	}
 
 	const buttons = Array.from(root.querySelectorAll('.hb-period'))
+	const trendButton = root.querySelector('.hb-trend')
 	let requested = 0
 	let shown = 90
+	let trend = trendButton !== null && remembered(TREND_KEY, '0') === '1'
 
 	const load = (days) => {
 		shown = days
 		buttons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.days) === days)))
-		try {
-			window.localStorage.setItem(STORAGE_KEY, String(days))
-		} catch (error) {
-			// Private browsing: the choice is simply not remembered.
+		if (trendButton) {
+			trendButton.setAttribute('aria-pressed', String(trend))
 		}
+		remember(STORAGE_KEY, String(days))
 		const ticket = ++requested
 		message.hidden = true
 		// The previous charts stay in place, dimmed, until the new ones arrive.
 		sections.classList.add('hb-loading')
-		hb.request('GET', root.dataset.seriesUrl + '?days=' + encodeURIComponent(days)).then((data) => {
+		hb.request('GET', root.dataset.seriesUrl + '?days=' + encodeURIComponent(days) + (trend ? '&trend=1' : '')).then((data) => {
 			if (ticket === requested) {
 				render(data)
 			}
@@ -441,23 +575,22 @@ document.addEventListener('DOMContentLoaded', () => {
 	}
 
 	buttons.forEach((button) => button.addEventListener('click', () => load(Number(button.dataset.days))))
+	if (trendButton) {
+		trendButton.addEventListener('click', () => {
+			trend = !trend
+			remember(TREND_KEY, trend ? '1' : '0')
+			load(shown)
+		})
+	}
 
 	let resizeTimer = 0
 	window.addEventListener('resize', () => {
 		window.clearTimeout(resizeTimer)
-		resizeTimer = window.setTimeout(() => redraws.forEach((redraw) => redraw()), 150)
+		resizeTimer = window.setTimeout(() => redraws.forEach(drawn), 150)
 	})
 
-	let initial = 90
-	try {
-		const saved = window.localStorage.getItem(STORAGE_KEY)
-		if (saved !== null && buttons.some((button) => button.dataset.days === saved)) {
-			initial = Number(saved)
-		}
-	} catch (error) {
-		// Keep the default.
-	}
-	load(initial)
+	const saved = remembered(STORAGE_KEY, null)
+	load(saved !== null && buttons.some((button) => button.dataset.days === saved) ? Number(saved) : 90)
 
 	// A file sent from the settings is read in the background: say so here,
 	// where its measures are awaited, and show them when they are in.

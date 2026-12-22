@@ -14,8 +14,14 @@ use OCA\HealthBridge\Model\MeasureType;
  * Readings (weight, blood pressure...) keep their own time. Totals of a day
  * or a night (steps, sleep...) are first added up per calendar day, then
  * averaged per week or per month when the period is long, so that a chart
- * never has to draw hundreds of columns. Pure computation: no database, no
- * translation, which makes it easy to test.
+ * never has to draw hundreds of columns.
+ *
+ * In trend view every type becomes one value per day, then each day takes
+ * the mean of the measured days around it: the ups and downs of single days
+ * fade and the direction shows. A day without a measure is never counted as
+ * zero.
+ *
+ * Pure computation: no database, no translation, which makes it easy to test.
  */
 class SeriesBuilder {
 	public const BUCKET_DAY = 'day';
@@ -27,6 +33,10 @@ class SeriesBuilder {
 
 	/** Periods up to this many days show one column per week, and every reading. */
 	private const WEEKLY_UNTIL = 400;
+
+	/** Width of the moving average of the trend view, in days, by length of the period. */
+	private const TREND_WINDOWS = [45 => 7, 120 => 14, 400 => 30];
+	private const TREND_WINDOW_LONG = 90;
 
 	/** The two blood pressure values share one chart. */
 	private const COMBINED = [
@@ -46,11 +56,30 @@ class SeriesBuilder {
 		private int $from,
 		private int $to,
 		private DateTimeZone $zone,
+		private bool $trend = false,
 	) {
+	}
+
+	/** Days the moving average of the trend view spans; null outside the trend view. */
+	public function trendWindow(): ?int {
+		if (!$this->trend) {
+			return null;
+		}
+		$days = ($this->to - $this->from) / 86400;
+		foreach (self::TREND_WINDOWS as $until => $window) {
+			if ($days <= $until) {
+				return $window;
+			}
+		}
+		return self::TREND_WINDOW_LONG;
 	}
 
 	public function totalBucket(): string {
 		$days = ($this->to - $this->from) / 86400;
+		if ($this->trend) {
+			// A smoothed line can carry one point per day much longer than columns can.
+			return $days <= self::WEEKLY_UNTIL ? self::BUCKET_DAY : self::BUCKET_WEEK;
+		}
 		return $days <= self::DAILY_UNTIL ? self::BUCKET_DAY : ($days <= self::WEEKLY_UNTIL ? self::BUCKET_WEEK : self::BUCKET_MONTH);
 	}
 
@@ -125,14 +154,19 @@ class SeriesBuilder {
 				// One value per day first: two sleeps on the same day add up.
 				$daily = [];
 				foreach ($days as $day => $total) {
-					$daily[] = [$day, $total['sum']];
+					$daily[] = [(int)$day, $total['sum']];
 				}
-				$series[] = $this->entry($type, (string)$provider, $this->average($daily, $bucket));
+				usort($daily, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+				$series[] = $this->entry($type, (string)$provider, $this->average($this->smooth($daily), $bucket));
 			}
 		} else {
 			$bucket = $this->readingBucket();
 			foreach ($this->readings[$type] ?? [] as $provider => $points) {
 				usort($points, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+				if ($this->trend) {
+					// Several readings of one day count as one day.
+					$points = $this->smooth($this->average($points, self::BUCKET_DAY));
+				}
 				$series[] = $this->entry($type, (string)$provider, $bucket === null ? $points : $this->average($points, $bucket));
 			}
 		}
@@ -151,6 +185,37 @@ class SeriesBuilder {
 			'points' => $points,
 			'latest' => $this->latest[$type][$provider],
 		];
+	}
+
+	/**
+	 * Moving average: each point becomes the mean of the points at most half
+	 * a window before or after it. Near both ends fewer days are within reach.
+	 *
+	 * @param list<array{0: int, 1: float}> $points one per day, oldest first
+	 * @return list<array{0: int, 1: float}>
+	 */
+	private function smooth(array $points): array {
+		$window = $this->trendWindow();
+		if ($window === null) {
+			return $points;
+		}
+		// Half a day more, so that the change of hour of a day never leaves a neighbour out.
+		$reach = intdiv($window, 2) * 86400 + 43200;
+		$smoothed = [];
+		$count = count($points);
+		$first = 0;
+		$last = -1;
+		$sum = 0.0;
+		foreach ($points as [$time, ]) {
+			while ($last + 1 < $count && $points[$last + 1][0] <= $time + $reach) {
+				$sum += $points[++$last][1];
+			}
+			while ($points[$first][0] < $time - $reach) {
+				$sum -= $points[$first++][1];
+			}
+			$smoothed[] = [$time, round($sum / ($last - $first + 1), 3)];
+		}
+		return $smoothed;
 	}
 
 	/**

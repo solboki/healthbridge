@@ -57,10 +57,10 @@ function page(response, saved, importing) {
 	if (importing) {
 		root.dataset.importStatusUrl = '/apps/healthbridge/import/status'
 	}
-	for (const name of ['hb-sections', 'hb-message', 'hb-empty', 'hb-import']) {
+	for (const name of ['hb-sections', 'hb-message', 'hb-empty', 'hb-import', 'hb-sources', 'hb-trend']) {
 		parts[name] = root.appendChild(new Node('div'))
 		parts[name].className = name
-		parts[name].hidden = name !== 'hb-sections'
+		parts[name].hidden = name !== 'hb-sections' && name !== 'hb-trend'
 	}
 	const workouts = root.appendChild(new Node('section'))
 	workouts.className = 'hb-workouts'
@@ -80,13 +80,15 @@ function page(response, saved, importing) {
 		totalDay: 'per day', totalWeek: 'daily average, by week', totalMonth: 'daily average, by month',
 		readingWeek: 'weekly average', chartOf: 'Chart: {title}.',
 		kilometres: '{value} km', beats: '{value} bpm', kilocalories: '{value} kcal',
+		others: 'Other measures ({count})', trendOver: 'trend, average over {days} days', trendLatest: 'Trend on {date}',
+		trendChange: '{change} since {date}', trendStable: 'Stable since {date}',
 		importReading: 'READING {time}', importDone: 'DONE {date} {added}', importFailed: 'FAILED {date}',
 	}
 	const ready = []
 	const windowListeners = {}
 	const requests = []
 	const timers = []
-	const store = saved === undefined ? {} : { 'healthbridge.period': saved }
+	const store = saved === undefined ? {} : typeof saved === 'object' ? saved : { 'healthbridge.period': saved }
 	const window = {
 		localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v } },
 		addEventListener: (type, listener) => { windowListeners[type] = listener },
@@ -120,27 +122,28 @@ const serie = (provider, name, values, start, step) => {
 }
 const data = {
 	from, to, days: 90, timezone: 'Europe/Paris',
+	sources: [{ id: 'garmin', name: 'Garmin' }, { id: 'withings', name: 'Withings' }],
 	workouts: [
-		{ time: to - 3600, sport: 'Trail', name: '<b>Tour</b> du lac', source: 'Garmin', duration: 2710.4, distance: 8012, calories: 540, heartRate: 148 },
-		{ time: to - DAY, sport: 'Yoga', name: '', source: 'Garmin', duration: 1800, distance: null, calories: null, heartRate: null },
+		{ time: to - 3600, sport: 'Trail', name: '<b>Tour</b> du lac', source: 'Garmin', provider: 'garmin', duration: 2710.4, distance: 8012, calories: 540, heartRate: 148 },
+		{ time: to - DAY, sport: 'Yoga', name: '', source: 'Garmin', provider: 'garmin', duration: 1800, distance: null, calories: null, heartRate: null },
 	],
 	sections: [
 		{ id: 'body', title: 'Corps', charts: [
-			{ id: 'weight', title: 'Poids', unit: 'kg', duration: false, total: false, bucket: null,
+			{ id: 'weight', title: 'Poids', unit: 'kg', main: true, duration: false, total: false, bucket: null,
 				series: [serie('withings', 'Withings', [72.4, 72.1, 71.8, 71.9], from + DAY, 20 * DAY)] },
 		] },
 		{ id: 'heart', title: 'Cœur', charts: [
-			{ id: 'bp_systolic', title: 'Tension', unit: 'mmHg', duration: false, total: false, bucket: null,
+			{ id: 'bp_systolic', title: 'Tension', unit: 'mmHg', main: true, duration: false, total: false, bucket: null,
 				series: [serie('withings', 'Systolique', [128, 124], from + DAY, 30 * DAY), serie('withings', 'Diastolique', [82, 79], from + DAY, 30 * DAY)] },
-			{ id: 'resting_heart_rate', title: 'Repos', unit: 'bpm', duration: false, total: false, bucket: null,
+			{ id: 'resting_heart_rate', title: 'Repos', unit: 'bpm', main: true, duration: false, total: false, bucket: null,
 				series: [serie('withings', 'Withings', [58], to - DAY, DAY), serie('garmin', 'Garmin', [55, 56, 54], to - 3 * DAY, DAY)] },
 		] },
 		{ id: 'activity', title: 'Activité', charts: [
-			{ id: 'steps', title: 'Pas', unit: 'pas', duration: false, total: true, bucket: 'week',
+			{ id: 'steps', title: 'Pas', unit: 'pas', main: true, duration: false, total: true, bucket: 'week',
 				series: [serie('garmin', 'Garmin', [0, 8200, 11350, 6400], from + 4 * DAY, 7 * DAY)] },
 		] },
 		{ id: 'sleep', title: 'Sommeil', charts: [
-			{ id: 'sleep_duration', title: 'Sommeil', unit: 's', duration: true, total: true, bucket: 'week',
+			{ id: 'sleep_duration', title: 'Sommeil', unit: 's', main: true, duration: true, total: true, bucket: 'week',
 				series: [serie('withings', 'Withings', [25320, 27000, 1500], from + 4 * DAY, 7 * DAY)] },
 		] },
 	],
@@ -261,6 +264,122 @@ const data = {
 	p = page(() => Promise.resolve(data), 'nonsense')
 	await settle()
 	assert.deepEqual(p.requests, ['/apps/healthbridge/series?days=90'])
+
+	// A section shows its main measures; the others wait folded and are drawn when shown.
+	const crowded = JSON.parse(JSON.stringify(data))
+	crowded.sections[0].charts.push({ id: 'fat_mass', title: 'Masse grasse', unit: 'kg', main: false, duration: false, total: false, bucket: null,
+		series: [serie('withings', 'Withings', [14.2, 14.0], from + DAY, 30 * DAY)] })
+	crowded.sections.push({ id: 'stress', title: 'Stress', charts: ['stress_max', 'body_battery_low'].map((id) => (
+		{ id, title: id, unit: '', main: false, duration: false, total: false, bucket: null, series: [serie('garmin', 'Garmin', [40, 42, 38], from + DAY, 10 * DAY)] })) })
+	p = page(() => Promise.resolve(crowded))
+	await settle()
+	assert.equal(p.root.querySelectorAll('.hb-card').length, 8)
+	let folds = p.root.querySelectorAll('.hb-more')
+	assert.equal(folds.length, 2, 'only where something is left to show')
+	assert.equal(folds[0].querySelector('summary').textContent, 'Other measures (1)')
+	assert.equal(folds[0].querySelectorAll('.hb-card').length, 1)
+	assert.equal(folds[0].querySelectorAll('svg').length, 0, 'not drawn while folded')
+	// No main measure in the section: the first one stands for it.
+	const stress = p.root.querySelectorAll('.hb-section')[4]
+	assert.equal(stress.querySelectorAll('.hb-card').length, 2)
+	assert.equal(stress.querySelector('.hb-more').querySelectorAll('.hb-card').length, 1)
+	assert.equal(stress.querySelector('.hb-grid').querySelectorAll('svg').length, 1)
+	p.resize()
+	assert.equal(folds[0].querySelectorAll('svg').length, 0)
+	folds[0].open = true
+	folds[0].fire('toggle', {})
+	assert.equal(folds[0].querySelectorAll('svg').length, 1)
+	assert.equal(p.store['healthbridge.sections.open'], '["body"]')
+	p = page(() => Promise.resolve(crowded), p.store)
+	await settle()
+	folds = p.root.querySelectorAll('.hb-more')
+	assert.equal(folds[0].open, true, 'what was unfolded stays so')
+	assert.equal(folds[0].querySelectorAll('svg').length, 1)
+	assert.equal(folds[1].open, false)
+	folds[0].open = false
+	folds[0].fire('toggle', {})
+	assert.equal(p.store['healthbridge.sections.open'], '[]')
+
+	// Sources: one button each, all on; switching one off needs no new request.
+	p = page(() => Promise.resolve(data))
+	await settle()
+	const chips = p.parts['hb-sources'].children
+	assert.equal(p.parts['hb-sources'].hidden, false)
+	assert.deepEqual(chips.map((chip) => chip.textContent.trim()), ['Garmin', 'Withings'])
+	assert.deepEqual(chips.map((chip) => chip.getAttribute('aria-pressed')), ['true', 'true'])
+	assert.ok(chips[0].querySelector('.hb-key').classList.contains('hb-bg-2'), 'the colour of its lines')
+	chips[0].fire('click', {})
+	assert.equal(p.requests.length, 1)
+	assert.equal(p.store['healthbridge.sources.hidden'], '["garmin"]')
+	assert.deepEqual(p.parts['hb-sources'].children.map((chip) => chip.getAttribute('aria-pressed')), ['false', 'true'])
+	assert.deepEqual(p.root.querySelectorAll('.hb-section-title').map((n) => n.text), ['Corps', 'Cœur', 'Sommeil'], 'a section left without a source goes')
+	assert.equal(p.root.querySelectorAll('.hb-card').length, 4)
+	assert.equal(p.root.querySelectorAll('.hb-card')[2].querySelectorAll('.hb-dot').length, 1)
+	assert.equal(p.root.querySelectorAll('.hb-card')[2].querySelectorAll('.hb-legend').length, 0)
+	assert.equal(p.parts['hb-workouts'].hidden, true)
+	assert.equal(p.parts['hb-empty'].hidden, true)
+	// The choice is remembered.
+	let again = page(() => Promise.resolve(data), p.store)
+	await settle()
+	assert.equal(again.root.querySelectorAll('.hb-card').length, 4)
+	// Switching the last one off brings every source back.
+	p.parts['hb-sources'].children[1].fire('click', {})
+	assert.equal(p.store['healthbridge.sources.hidden'], '[]')
+	assert.equal(p.root.querySelectorAll('.hb-card').length, 5)
+	assert.equal(p.parts['hb-workouts'].hidden, false)
+	// A source hidden earlier that is the only one of this period is shown all the same.
+	const alone = JSON.parse(JSON.stringify(data))
+	alone.sources = [{ id: 'garmin', name: 'Garmin' }]
+	again = page(() => Promise.resolve(alone), { 'healthbridge.sources.hidden': '["garmin"]' })
+	await settle()
+	assert.equal(again.parts['hb-sources'].hidden, true, 'nothing to choose with one source')
+	assert.ok(again.root.querySelectorAll('.hb-card').length > 0)
+	again = page(() => Promise.resolve(data), { 'healthbridge.sources.hidden': 'not json' })
+	await settle()
+	assert.equal(again.root.querySelectorAll('.hb-card').length, 5)
+
+	// Trend view: asked from the server, drawn as lines, with where the line ends and how far it moved.
+	const smoothed = JSON.parse(JSON.stringify(data))
+	smoothed.trend = true
+	smoothed.sections.forEach((section) => section.charts.forEach((chart) => {
+		chart.window = 14
+		chart.bucket = chart.total ? 'day' : null
+	}))
+	smoothed.sections[0].charts[0].series[0].points[3][1] = 72.4
+	p = page((url) => Promise.resolve(url.includes('trend=1') ? smoothed : data))
+	await settle()
+	assert.equal(p.parts['hb-trend'].getAttribute('aria-pressed'), 'false')
+	assert.equal(p.root.querySelectorAll('.hb-change').length, 0)
+	p.parts['hb-trend'].fire('click', {})
+	await settle()
+	assert.equal(p.requests[1], '/apps/healthbridge/series?days=90&trend=1')
+	assert.equal(p.parts['hb-trend'].getAttribute('aria-pressed'), 'true')
+	assert.equal(p.store['healthbridge.trend'], '1')
+	const trendCards = p.root.querySelectorAll('.hb-card')
+	assert.equal(trendCards.length, 5)
+	assert.equal(trendCards[3].querySelectorAll('.hb-bar').length, 0, 'no columns in trend view')
+	assert.equal(trendCards[3].querySelectorAll('.hb-line').length, 1)
+	assert.match(trendCards[3].querySelector('.hb-card-sub').textContent, /pas · trend, average over 14 days/)
+	assert.match(trendCards[3].querySelector('.hb-stat-date').textContent, /^Trend on \d/)
+	assert.match(trendCards[3].querySelector('.hb-change').textContent, /^\+6\s400\spas since \d/)
+	assert.match(trendCards[0].querySelector('.hb-change').textContent, /^Stable since \d/)
+	assert.match(trendCards[4].querySelector('.hb-change').textContent, /^\u22126 h 37 min since \d/)
+	assert.equal(trendCards[1].querySelectorAll('.hb-change').length, 0, 'two values: no single change to tell')
+	trendCards.forEach((card) => {
+		assert.ok(!/NaN|undefined|Invalid|\{\w+\}/.test(card.textContent), card.textContent)
+		card.querySelector('svg').fire('focus', {})
+		assert.ok(!/NaN|undefined|Invalid|\{\w+\}|\d:\d/.test(card.querySelector('.hb-tooltip').textContent), 'a day, not a time')
+	})
+	// Remembered, and the period buttons keep it.
+	p = page((url) => Promise.resolve(url.includes('trend=1') ? smoothed : data), p.store)
+	await settle()
+	assert.deepEqual(p.requests, ['/apps/healthbridge/series?days=90&trend=1'])
+	p.buttons[2].fire('click', {})
+	await settle()
+	assert.equal(p.requests[1], '/apps/healthbridge/series?days=365&trend=1')
+	p.parts['hb-trend'].fire('click', {})
+	await settle()
+	assert.equal(p.requests[2], '/apps/healthbridge/series?days=365')
 
 	// No data at all.
 	p = page(() => Promise.resolve({ from, to, days: 90, sections: [] }))

@@ -79,6 +79,9 @@ L'entrée « Santé » du menu principal ouvre une page de graphiques : un graph
 - Les totaux par jour (pas, sommeil…) sont des colonnes. Sur une longue période, ils deviennent des moyennes par semaine, puis par mois ; le sous-titre du graphique le précise.
 - Si deux fabricants fournissent la même mesure, chacun a sa courbe et garde toujours la même couleur.
 - Chaque graphique affiche sa dernière valeur. Le survol, ou les flèches du clavier, donne la valeur à une date. « Afficher en tableau » donne les mêmes chiffres en clair.
+- Chaque thème montre d'abord ses mesures principales (par exemple le poids, le taux de masse grasse et la masse musculaire pour le corps). Les autres attendent sous « Autres mesures », à déplier. La page se souvient de ce que vous avez déplié.
+- Quand plusieurs sources ont des données, un bouton par source apparaît en haut de la page. Cliquez pour masquer ou réafficher une source ; le choix est gardé sur l'appareil.
+- Le bouton « Tendance » efface les hauts et les bas d'un jour à l'autre : chaque point devient la moyenne des jours mesurés qui l'entourent (7 jours pour la vue 30 jours, 14 pour 90 jours, 30 pour 1 an, 90 au-delà). Tous les graphiques deviennent des courbes, et chacun dit de combien la mesure a bougé sur la période. Un jour sans mesure n'est jamais compté comme zéro.
 
 La page ne lit que vos propres mesures et ne fait appel à aucun service extérieur.
 

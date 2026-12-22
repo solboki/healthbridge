@@ -107,9 +107,37 @@ class PageControllerTest extends TestCase {
 		self::assertSame('week', $charts['steps']['bucket']);
 		self::assertSame(['Garmin', 'Withings'], array_column($charts['steps']['series'], 'name'));
 
+		// What a section shows first, and what waits behind "Other measures".
+		self::assertTrue($charts['fat_ratio']['main']);
+		self::assertTrue($charts['bp_systolic']['main']);
+		self::assertTrue($charts['steps']['main']);
+		self::assertFalse($charts['respiratory_rate_sleep_avg']['main']);
+		// The sources to choose from, by name.
+		self::assertSame([['id' => 'garmin', 'name' => 'Garmin'], ['id' => 'withings', 'name' => 'Withings']], $data['sources']);
+		self::assertFalse($data['trend']);
+		self::assertNull($charts['steps']['window']);
+
 		self::assertTrue($charts['sleep_duration']['duration']);
 		self::assertSame('respirations/min', $charts['respiratory_rate_sleep_avg']['unit']);
 		self::assertStringNotContainsString('alice', json_encode($data));
+	}
+
+	public function testTheTrendViewIsAskedWithOne(): void {
+		$controller = $this->controller();
+		$this->measures->method('findForUser')->willReturn([
+			$this->measure('steps', 'garmin', 6000.0, self::NOW - 2 * 86400),
+			$this->measure('steps', 'garmin', 9000.0, self::NOW - 86400),
+		]);
+
+		$data = $controller->series(90, 1)->getData();
+		self::assertTrue($data['trend']);
+		$steps = $data['sections'][0]['charts'][0];
+		self::assertSame(14, $steps['window']);
+		self::assertSame('day', $steps['bucket']);
+		self::assertSame([7500.0, 7500.0], array_column($steps['series'][0]['points'], 1));
+
+		// Anything else is the normal view.
+		self::assertFalse($controller->series(90, 7)->getData()['trend']);
 	}
 
 	public function testEverythingStartsAtTheOldestMeasure(): void {
@@ -164,6 +192,12 @@ class PageControllerTest extends TestCase {
 		self::assertStringContainsString('data-hours-minutes="{h} h {m} min"', $html);
 		self::assertStringContainsString('data-week-of="Semaine du {date}"', $html);
 		self::assertStringContainsString('data-latest="Dernière valeur, {date}"', $html);
+		// The trend view and the choice of sources.
+		self::assertMatchesRegularExpression('/<button type="button" class="hb-trend" aria-pressed="false"\s+title="[^"]+">\s*Tendance\s*<\/button>/', $html);
+		self::assertStringContainsString('<div class="hb-sources" role="group" aria-label="Sources affichées" hidden></div>', $html);
+		self::assertStringContainsString('data-others="Autres mesures ({count})"', $html);
+		self::assertStringContainsString('data-trend-over="tendance, moyenne sur {days} jours"', $html);
+		self::assertStringContainsString('data-trend-change="{change} depuis le {date}"', $html);
 		// Every text the script looks up is provided by the page.
 		$script = (string)file_get_contents(__DIR__ . '/../../js/charts.js');
 		preg_match_all('/\btext\.([a-zA-Z]+)/', $script, $used);
@@ -187,7 +221,7 @@ class PageControllerTest extends TestCase {
 		$workouts = $controller->data('alice', 30)['workouts'];
 
 		self::assertSame([
-			'time' => self::NOW - 3600, 'sport' => 'Trail', 'name' => '100 % plaisir', 'source' => 'Garmin',
+			'time' => self::NOW - 3600, 'sport' => 'Trail', 'name' => '100 % plaisir', 'source' => 'Garmin', 'provider' => 'garmin',
 			'duration' => 2710.4, 'distance' => 8012.0, 'calories' => null, 'heartRate' => null,
 		], $workouts[0]);
 		// A sport that is not listed reads as its code; nothing is lost.
