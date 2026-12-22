@@ -147,7 +147,7 @@ class SeriesBuilderTest extends TestCase {
 	}
 
 	public function testTheTrendViewSmoothsEachDayWithItsNeighbours(): void {
-		$builder = new SeriesBuilder($this->at('2026-10-28'), $this->at('2026-11-27 18:00'), $this->paris, true);
+		$builder = new SeriesBuilder($this->at('2026-10-28'), $this->at('2026-11-27 18:00'), $this->paris, SeriesBuilder::TREND_MEDIUM);
 		self::assertSame(7, $builder->trendWindow(MeasureType::WEIGHT));
 		// A week at 70 kg with one day twice as high, then a lone day. The same for steps.
 		foreach (['10', '11', '12', '13', '14', '15', '16'] as $day) {
@@ -188,7 +188,7 @@ class SeriesBuilderTest extends TestCase {
 
 	public function testTheTrendWindowGrowsWithThePeriod(): void {
 		self::assertNull($this->builder('2026-10-28', '2026-11-27')->trendWindow(MeasureType::WEIGHT));
-		$trend = fn (string $from): SeriesBuilder => new SeriesBuilder($this->at($from), $this->at('2026-11-27'), $this->paris, true);
+		$trend = fn (string $from): SeriesBuilder => new SeriesBuilder($this->at($from), $this->at('2026-11-27'), $this->paris, SeriesBuilder::TREND_MEDIUM);
 		$windows = static fn (SeriesBuilder $builder): array => array_map($builder->trendWindow(...), [MeasureType::WEIGHT, MeasureType::GIRTH_WAIST, MeasureType::RESTING_HEART_RATE, MeasureType::SLEEP_DURATION]);
 		self::assertSame([7, 7, 14, 14], $windows($trend('2026-10-28')));
 		self::assertSame([14, 14, 30, 30], $windows($trend('2026-08-29')));
@@ -199,6 +199,76 @@ class SeriesBuilderTest extends TestCase {
 		self::assertNull($trend('2025-11-27')->readingBucket());
 		self::assertSame('week', $trend('2019-03-03')->totalBucket());
 		self::assertSame('week', $trend('2019-03-03')->readingBucket());
+	}
+
+	public function testTheLightTrendSmoothsOverHalfAsManyDays(): void {
+		$light = fn (string $from): SeriesBuilder => new SeriesBuilder($this->at($from), $this->at('2026-11-27'), $this->paris, SeriesBuilder::TREND_LIGHT);
+		$windows = static fn (SeriesBuilder $builder): array => [$builder->trendWindow(MeasureType::WEIGHT), $builder->trendWindow(MeasureType::RESTING_HEART_RATE)];
+		self::assertSame([3, 7], $windows($light('2026-10-28')));
+		self::assertSame([7, 14], $windows($light('2026-08-29')));
+		self::assertSame([14, 30], $windows($light('2025-11-27')));
+		self::assertSame([45, 90], $windows($light('2019-03-03')));
+	}
+
+	public function testTheStrongTrendIsACurveWithoutBumps(): void {
+		$from = $this->at('2026-08-29');
+		$to = $this->at('2026-11-27 18:00');
+		$builder = new SeriesBuilder($from, $to, $this->paris, SeriesBuilder::TREND_STRONG);
+		self::assertNull($builder->trendWindow(MeasureType::RESTING_HEART_RATE), 'no window of days to name');
+		self::assertSame('day', $builder->totalBucket());
+		self::assertNull($builder->readingBucket());
+
+		// A resting heart rate that slowly goes down from 62 to 56, with jolts of up to 5 beats every day.
+		mt_srand(7);
+		for ($day = 0; $day < 90; $day++) {
+			$jolt = mt_rand(-50, 50) / 10;
+			$builder->add(MeasureType::RESTING_HEART_RATE, 'garmin', 62 - 6 * $day / 89 + $jolt, $from + $day * 86400 + 43200 + 7200);
+			$builder->add(MeasureType::STEPS, 'garmin', 8000 + 40 * $day + 300 * $jolt, $from + $day * 86400 + 43200);
+		}
+		$charts = $this->charts($builder);
+		foreach (['resting_heart_rate', 'steps'] as $id) {
+			$values = array_column($charts[$id]['series'][0]['points'], 1);
+			self::assertGreaterThan(40, count($values), $id);
+			self::assertLessThanOrEqual(90, count($values), $id);
+			// Count how often the curve changes direction: the daily values do it some sixty times.
+			$turns = 0;
+			$direction = 0;
+			for ($i = 1; $i < count($values); $i++) {
+				$now = $values[$i] <=> $values[$i - 1];
+				if ($now !== 0 && $direction !== 0 && $now !== $direction) {
+					$turns++;
+				}
+				$direction = $now !== 0 ? $now : $direction;
+			}
+			self::assertLessThanOrEqual(4, $turns, $id . ': a curve, not a saw');
+		}
+		$heart = array_column($charts['resting_heart_rate']['series'][0]['points'], 1);
+		// It follows the slope to both ends instead of flattening there.
+		self::assertEqualsWithDelta(62.0, $heart[0], 1.5);
+		self::assertEqualsWithDelta(56.0, $heart[count($heart) - 1], 1.5);
+		$times = array_column($charts['resting_heart_rate']['series'][0]['points'], 0);
+		self::assertSame($this->at('2026-08-29 12:00'), $times[0]);
+		self::assertSame($this->at('2026-11-26 12:00'), $times[count($times) - 1], 'from the first measure to the last');
+	}
+
+	public function testTheStrongTrendDoesNotInventWhatWasNeverMeasured(): void {
+		$builder = new SeriesBuilder($this->at('2025-11-27'), $this->at('2026-11-27 18:00'), $this->paris, SeriesBuilder::TREND_STRONG);
+		// One reading alone stays as it is.
+		$builder->add(MeasureType::HEIGHT, 'withings', 1.8, $this->at('2026-06-01 08:00'));
+		// Two weeks of weighings in winter, then nothing until two weeks in autumn.
+		foreach (['2025-12-01', '2025-12-08', '2025-12-15', '2026-11-05', '2026-11-12', '2026-11-19'] as $i => $day) {
+			$builder->add(MeasureType::WEIGHT, 'withings', $i < 3 ? 80.0 - $i : 70.0 + $i, $this->at($day . ' 07:00'));
+		}
+		$charts = $this->charts($builder);
+		self::assertSame([[$this->at('2026-06-01 12:00'), 1.8]], $charts['height']['series'][0]['points']);
+
+		$weight = $charts['weight']['series'][0]['points'];
+		foreach ($weight as [$time, $value]) {
+			self::assertGreaterThanOrEqual(73.0, $value, 'never beyond what was measured');
+			self::assertLessThanOrEqual(80.0, $value);
+			self::assertFalse($time > $this->at('2026-03-01') && $time < $this->at('2026-08-01'), 'nothing drawn in the middle of the gap');
+		}
+		self::assertGreaterThan(10, count($weight));
 	}
 
 	public function testTheMainMeasuresOfASectionBelongToIt(): void {

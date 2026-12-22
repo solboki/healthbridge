@@ -50,4 +50,14 @@ assert.equal(math.timeTicks(to - 365 * day, to, 5)[0].kind, 'month')
 assert.equal(math.timeTicks(to - 2800 * day, to, 5)[0].kind, 'year')
 
 assert.equal(math.bucketSeconds('week'), 7 * day)
+// A curve through points: starts on the first, ends on the last, one stretch per interval.
+assert.equal(math.smoothPath([]), '')
+assert.equal(math.smoothPath([[10, 20]]), 'M10.0,20.0')
+const curve = math.smoothPath([[0, 0], [10, 10], [20, 0], [30, 10]])
+assert.ok(curve.startsWith('M0.0,0.0 C'))
+assert.ok(curve.endsWith(' 30.0,10.0'))
+assert.equal(curve.split(' C').length - 1, 3)
+// Points on a straight line give a straight line: every control point stays on it.
+assert.equal(math.smoothPath([[0, 0], [30, 30], [60, 60]]), 'M0.0,0.0 C5.0,5.0 20.0,20.0 30.0,30.0 C40.0,40.0 55.0,55.0 60.0,60.0')
+
 console.log('chartmath: all checks passed')

@@ -292,12 +292,17 @@
     "Reading started at %s." : "Lecture commencée à %s.",
     "An assistant that speaks MCP (Model Context Protocol) can read your measures through this address, with an app password too. It can read everything and change nothing. What it reads is sent to the company that runs the assistant." : "Un assistant qui parle MCP (Model Context Protocol) peut lire vos mesures par cette adresse, lui aussi avec un mot de passe d'application. Il peut tout lire et ne peut rien modifier. Ce qu'il lit est envoyé à l'entreprise qui fait tourner l'assistant.",
     "Trend" : "Tendance",
-    "Smooths the ups and downs of single days to show the direction: each point is the average of the days around it." : "Efface les hauts et les bas d'un jour à l'autre pour montrer la direction : chaque point est la moyenne des jours qui l'entourent.",
     "Sources shown" : "Sources affichées",
     "Other measures (%s)" : "Autres mesures (%s)",
     "trend, average over %s days" : "tendance, moyenne sur %s jours",
     "Trend on %s" : "Tendance au %s",
     "%1$s since %2$s" : "%1$s depuis le %2$s",
-    "Stable since %s" : "Stable depuis le %s"
+    "Stable since %s" : "Stable depuis le %s",
+    "Smooths the ups and downs of single days to show the direction. Light and medium: each point is the average of the days around it. Strong: the underlying curve only." : "Efface les hauts et les bas d'un jour à l'autre pour montrer la direction. Légère et moyenne : chaque point est la moyenne des jours qui l'entourent. Forte : seule la courbe de fond reste.",
+    "None" : "Aucune",
+    "Light" : "Légère",
+    "Medium" : "Moyenne",
+    "Strong" : "Forte",
+    "underlying trend" : "tendance de fond"
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

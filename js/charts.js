@@ -15,7 +15,8 @@ document.addEventListener('DOMContentLoaded', () => {
 	const workouts = root.querySelector('.hb-workouts')
 	const SVG = 'http://www.w3.org/2000/svg'
 	const STORAGE_KEY = 'healthbridge.period'
-	const TREND_KEY = 'healthbridge.trend'
+	const TREND_KEY = 'healthbridge.smoothing'
+	const STRONG = 3
 	const HIDDEN_KEY = 'healthbridge.sources.hidden'
 	const OPEN_KEY = 'healthbridge.sections.open'
 
@@ -122,7 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (chart.bucket === 'week') {
 			return fill(text.weekOf, { date: fullDayFormat.format(new Date((time - 3 * 86400) * 1000)) })
 		}
-		return chart.total || chart.window ? fullDayFormat.format(date) : timeFormat.format(date)
+		return chart.total || chart.trend ? fullDayFormat.format(date) : timeFormat.format(date)
 	}
 
 	const slotOf = (chart, series, index) => {
@@ -139,8 +140,8 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (chart.unit && !chart.duration) {
 			parts.push(chart.unit)
 		}
-		if (chart.window) {
-			parts.push(fill(text.trendOver, { days: chart.window }))
+		if (chart.trend) {
+			parts.push(chart.window ? fill(text.trendOver, { days: chart.window }) : text.trendStrong)
 		} else if (chart.total) {
 			parts.push(chart.bucket === 'month' ? text.totalMonth : chart.bucket === 'week' ? text.totalWeek : text.totalDay)
 		} else if (chart.bucket === 'week') {
@@ -159,7 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		const innerHeight = height - margin.top - margin.bottom
 
 		// A trend is a line, whatever it smooths: columns would bring the steps back.
-		const columns = chart.total && chart.series.length === 1 && !chart.window
+		const columns = chart.total && chart.series.length === 1 && !chart.trend
 		let low = Infinity
 		let high = -Infinity
 		const times = new Set()
@@ -169,7 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			times.add(point[0])
 		}))
 		const sortedTimes = Array.from(times).sort((a, b) => a - b)
-		const axis = math.valueAxis(low, high, { fromZero: chart.total && !chart.window, duration: chart.duration, count: 4 })
+		const axis = math.valueAxis(low, high, { fromZero: chart.total && !chart.trend, duration: chart.duration, count: 4 })
 		const y = math.scale(axis.min, axis.max, margin.top + innerHeight, margin.top)
 		const x = math.scale(period.from, period.to, margin.left, margin.left + innerWidth)
 
@@ -231,7 +232,10 @@ document.addEventListener('DOMContentLoaded', () => {
 			if (series.points.length > 1) {
 				picture.appendChild(svg('path', {
 					class: 'hb-line hb-stroke-' + slot,
-					d: series.points.map((point, i) => (i === 0 ? 'M' : 'L') + x(point[0]).toFixed(1) + ',' + y(point[1]).toFixed(1)).join(' '),
+					// The strong trend is a curve: no corner between two of its points.
+					d: chart.trend === STRONG
+						? math.smoothPath(series.points.map((point) => [x(point[0]), y(point[1])]))
+						: series.points.map((point, i) => (i === 0 ? 'M' : 'L') + x(point[0]).toFixed(1) + ',' + y(point[1]).toFixed(1)).join(' '),
 				}))
 			}
 			// The last point carries a dot, with a ring in the colour of the page.
@@ -358,7 +362,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 		// Headline: the most recent value of each series. In trend view, where
 		// the smoothed line ends, and how far it moved over the period.
-		const ending = (series) => (chart.window ? series.points[series.points.length - 1] : series.latest)
+		const ending = (series) => (chart.trend ? series.points[series.points.length - 1] : series.latest)
 		const newest = chart.series.reduce((time, series) => Math.max(time, ending(series)[0]), 0)
 		const stat = el('p', 'hb-stat')
 		const values = chart.series.filter((series) => chart.byType || ending(series)[0] === newest)
@@ -366,9 +370,9 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (chart.unit && !chart.duration) {
 			stat.appendChild(el('span', 'hb-stat-unit', chart.unit))
 		}
-		stat.appendChild(el('span', 'hb-stat-date', fill(chart.window ? text.trendLatest : text.latest, { date: fullDayFormat.format(new Date(newest * 1000)) })))
+		stat.appendChild(el('span', 'hb-stat-date', fill(chart.trend ? text.trendLatest : text.latest, { date: fullDayFormat.format(new Date(newest * 1000)) })))
 		card.appendChild(stat)
-		if (chart.window && values.length === 1 && values[0].points.length > 1) {
+		if (chart.trend && values.length === 1 && values[0].points.length > 1) {
 			const start = values[0].points[0]
 			const moved = ending(values[0])[1] - start[1]
 			const since = fullDayFormat.format(new Date(start[0] * 1000))
@@ -540,23 +544,26 @@ document.addEventListener('DOMContentLoaded', () => {
 	}
 
 	const buttons = Array.from(root.querySelectorAll('.hb-period'))
-	const trendButton = root.querySelector('.hb-trend')
+	const trendButtons = Array.from(root.querySelectorAll('.hb-trend'))
 	let requested = 0
 	let shown = 90
-	let trend = trendButton !== null && remembered(TREND_KEY, '0') === '1'
+	// 0: values as measured. 1 to 3: light, medium or strong smoothing.
+	let trend = 0
+	const savedTrend = remembered(TREND_KEY, '0')
+	if (trendButtons.some((button) => button.dataset.level === savedTrend)) {
+		trend = Number(savedTrend)
+	}
 
 	const load = (days) => {
 		shown = days
 		buttons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.days) === days)))
-		if (trendButton) {
-			trendButton.setAttribute('aria-pressed', String(trend))
-		}
+		trendButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.level) === trend)))
 		remember(STORAGE_KEY, String(days))
 		const ticket = ++requested
 		message.hidden = true
 		// The previous charts stay in place, dimmed, until the new ones arrive.
 		sections.classList.add('hb-loading')
-		hb.request('GET', root.dataset.seriesUrl + '?days=' + encodeURIComponent(days) + (trend ? '&trend=1' : '')).then((data) => {
+		hb.request('GET', root.dataset.seriesUrl + '?days=' + encodeURIComponent(days) + (trend ? '&trend=' + trend : '')).then((data) => {
 			if (ticket === requested) {
 				render(data)
 			}
@@ -575,13 +582,11 @@ document.addEventListener('DOMContentLoaded', () => {
 	}
 
 	buttons.forEach((button) => button.addEventListener('click', () => load(Number(button.dataset.days))))
-	if (trendButton) {
-		trendButton.addEventListener('click', () => {
-			trend = !trend
-			remember(TREND_KEY, trend ? '1' : '0')
-			load(shown)
-		})
-	}
+	trendButtons.forEach((button) => button.addEventListener('click', () => {
+		trend = Number(button.dataset.level)
+		remember(TREND_KEY, String(trend))
+		load(shown)
+	}))
 
 	let resizeTimer = 0
 	window.addEventListener('resize', () => {

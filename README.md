@@ -81,7 +81,9 @@ L'entrée « Santé » du menu principal ouvre une page de graphiques : un graph
 - Chaque graphique affiche sa dernière valeur. Le survol, ou les flèches du clavier, donne la valeur à une date. « Afficher en tableau » donne les mêmes chiffres en clair.
 - Chaque thème montre d'abord ses mesures principales (par exemple le poids, le taux de masse grasse et la masse musculaire pour le corps). Les autres attendent sous « Autres mesures », à déplier. La page se souvient de ce que vous avez déplié.
 - Quand plusieurs sources ont des données, un bouton par source apparaît en haut de la page. Cliquez pour masquer ou réafficher une source ; le choix est gardé sur l'appareil.
-- Le bouton « Tendance » efface les hauts et les bas d'un jour à l'autre : chaque point devient la moyenne des jours mesurés qui l'entourent (pour le corps et les mensurations : 7 jours pour la vue 30 jours, 14 pour 90 jours, 30 pour 1 an, 90 au-delà ; le double pour le cœur, l'activité, le sommeil, le stress et l'entraînement, qui varient beaucoup d'un jour à l'autre). Tous les graphiques deviennent des courbes, et chacun dit de combien la mesure a bougé sur la période. Un jour sans mesure n'est jamais compté comme zéro.
+- La rangée « Tendance » efface les hauts et les bas d'un jour à l'autre, avec trois forces. Tous les graphiques deviennent des courbes, et chacun dit de combien la mesure a bougé sur la période. Un jour sans mesure n'est jamais compté comme zéro.
+  - « Légère » et « Moyenne » : chaque point devient la moyenne des jours mesurés qui l'entourent. En force moyenne, pour le corps et les mensurations : 7 jours pour la vue 30 jours, 14 pour 90 jours, 30 pour 1 an, 90 au-delà ; le double pour le cœur, l'activité, le sommeil, le stress et l'entraînement, qui varient beaucoup d'un jour à l'autre. En force légère, deux fois moins de jours.
+  - « Forte » : seule la courbe de fond reste, sans aucune aspérité. Elle ne montre que les mouvements lents (deux à quatre inflexions sur la période choisie) et ne dessine rien au milieu d'une longue période sans mesure.
 
 La page ne lit que vos propres mesures et ne fait appel à aucun service extérieur.
 

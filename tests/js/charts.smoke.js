@@ -57,10 +57,10 @@ function page(response, saved, importing) {
 	if (importing) {
 		root.dataset.importStatusUrl = '/apps/healthbridge/import/status'
 	}
-	for (const name of ['hb-sections', 'hb-message', 'hb-empty', 'hb-import', 'hb-sources', 'hb-trend']) {
+	for (const name of ['hb-sections', 'hb-message', 'hb-empty', 'hb-import', 'hb-sources']) {
 		parts[name] = root.appendChild(new Node('div'))
 		parts[name].className = name
-		parts[name].hidden = name !== 'hb-sections' && name !== 'hb-trend'
+		parts[name].hidden = name !== 'hb-sections'
 	}
 	const workouts = root.appendChild(new Node('section'))
 	workouts.className = 'hb-workouts'
@@ -73,6 +73,12 @@ function page(response, saved, importing) {
 		button.dataset.days = String(days)
 		return button
 	})
+	const levels = [0, 1, 2, 3].map((level) => {
+		const button = root.appendChild(new Node('button'))
+		button.className = 'hb-trend'
+		button.dataset.level = String(level)
+		return button
+	})
 	const strings = new Node('template')
 	strings.dataset = {
 		failed: 'FAILED', latest: 'Latest value, {date}', table: 'Show as a table', date: 'Date',
@@ -80,7 +86,7 @@ function page(response, saved, importing) {
 		totalDay: 'per day', totalWeek: 'daily average, by week', totalMonth: 'daily average, by month',
 		readingWeek: 'weekly average', chartOf: 'Chart: {title}.',
 		kilometres: '{value} km', beats: '{value} bpm', kilocalories: '{value} kcal',
-		others: 'Other measures ({count})', trendOver: 'trend, average over {days} days', trendLatest: 'Trend on {date}',
+		others: 'Other measures ({count})', trendOver: 'trend, average over {days} days', trendLatest: 'Trend on {date}', trendStrong: 'underlying trend',
 		trendChange: '{change} since {date}', trendStable: 'Stable since {date}',
 		importReading: 'READING {time}', importDone: 'DONE {date} {added}', importFailed: 'FAILED {date}',
 	}
@@ -109,7 +115,7 @@ function page(response, saved, importing) {
 		vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../js', file), 'utf8'), context, { filename: file })
 	}
 	ready.forEach((listener) => listener())
-	return { root, parts, buttons, requests, store, timers, resize: () => windowListeners.resize() }
+	return { root, parts, buttons, levels, requests, store, timers, resize: () => windowListeners.resize() }
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve))
@@ -340,21 +346,29 @@ const data = {
 
 	// Trend view: asked from the server, drawn as lines, with where the line ends and how far it moved.
 	const smoothed = JSON.parse(JSON.stringify(data))
-	smoothed.trend = true
+	smoothed.trend = 2
 	smoothed.sections.forEach((section) => section.charts.forEach((chart) => {
+		chart.trend = 2
 		chart.window = 14
 		chart.bucket = chart.total ? 'day' : null
 	}))
 	smoothed.sections[0].charts[0].series[0].points[3][1] = 72.4
-	p = page((url) => Promise.resolve(url.includes('trend=1') ? smoothed : data))
+	const strong = JSON.parse(JSON.stringify(smoothed))
+	strong.trend = 3
+	strong.sections.forEach((section) => section.charts.forEach((chart) => {
+		chart.trend = 3
+		chart.window = null
+	}))
+	const byLevel = (url) => Promise.resolve(url.includes('trend=3') ? strong : url.includes('trend=') ? smoothed : data)
+	p = page(byLevel)
 	await settle()
-	assert.equal(p.parts['hb-trend'].getAttribute('aria-pressed'), 'false')
+	assert.deepEqual(p.levels.map((button) => button.getAttribute('aria-pressed')), ['true', 'false', 'false', 'false'])
 	assert.equal(p.root.querySelectorAll('.hb-change').length, 0)
-	p.parts['hb-trend'].fire('click', {})
+	p.levels[2].fire('click', {})
 	await settle()
-	assert.equal(p.requests[1], '/apps/healthbridge/series?days=90&trend=1')
-	assert.equal(p.parts['hb-trend'].getAttribute('aria-pressed'), 'true')
-	assert.equal(p.store['healthbridge.trend'], '1')
+	assert.equal(p.requests[1], '/apps/healthbridge/series?days=90&trend=2')
+	assert.deepEqual(p.levels.map((button) => button.getAttribute('aria-pressed')), ['false', 'false', 'true', 'false'])
+	assert.equal(p.store['healthbridge.smoothing'], '2')
 	const trendCards = p.root.querySelectorAll('.hb-card')
 	assert.equal(trendCards.length, 5)
 	assert.equal(trendCards[3].querySelectorAll('.hb-bar').length, 0, 'no columns in trend view')
@@ -370,16 +384,35 @@ const data = {
 		card.querySelector('svg').fire('focus', {})
 		assert.ok(!/NaN|undefined|Invalid|\{\w+\}|\d:\d/.test(card.querySelector('.hb-tooltip').textContent), 'a day, not a time')
 	})
-	// Remembered, and the period buttons keep it.
-	p = page((url) => Promise.resolve(url.includes('trend=1') ? smoothed : data), p.store)
+	assert.match(trendCards[0].querySelector('.hb-line').getAttribute('d'), /^M[\d.,]+( L[\d.,]+)+$/, 'straight segments')
+	// Strong: the underlying trend, drawn as a curve.
+	p.levels[3].fire('click', {})
 	await settle()
-	assert.deepEqual(p.requests, ['/apps/healthbridge/series?days=90&trend=1'])
+	assert.equal(p.requests[2], '/apps/healthbridge/series?days=90&trend=3')
+	const strongCards = p.root.querySelectorAll('.hb-card')
+	assert.match(strongCards[3].querySelector('.hb-card-sub').textContent, /pas · underlying trend$/)
+	assert.equal(strongCards[3].querySelectorAll('.hb-bar').length, 0)
+	strongCards.forEach((card) => {
+		assert.ok(!/NaN|undefined|Invalid|\{\w+\}/.test(card.textContent), card.textContent)
+		card.querySelectorAll('.hb-line').forEach((line) => {
+			assert.match(line.getAttribute('d'), /^M[\d.,-]+( C[\d.,-]+ [\d.,-]+ [\d.,-]+)+$/, 'a curve')
+		})
+	})
+	assert.match(strongCards[3].querySelector('.hb-change').textContent, /^\+6\s400\spas since \d/)
+	// Remembered, and the period buttons keep it.
+	p = page(byLevel, p.store)
+	await settle()
+	assert.deepEqual(p.requests, ['/apps/healthbridge/series?days=90&trend=3'])
 	p.buttons[2].fire('click', {})
 	await settle()
-	assert.equal(p.requests[1], '/apps/healthbridge/series?days=365&trend=1')
-	p.parts['hb-trend'].fire('click', {})
+	assert.equal(p.requests[1], '/apps/healthbridge/series?days=365&trend=3')
+	p.levels[0].fire('click', {})
 	await settle()
 	assert.equal(p.requests[2], '/apps/healthbridge/series?days=365')
+	// A level that does not exist is not asked for.
+	p = page(byLevel, { 'healthbridge.smoothing': '9' })
+	await settle()
+	assert.deepEqual(p.requests, ['/apps/healthbridge/series?days=90'])
 
 	// No data at all.
 	p = page(() => Promise.resolve({ from, to, days: 90, sections: [] }))

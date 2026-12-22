@@ -7,6 +7,12 @@ $periodLabels = [
 	365 => $l->t('1 year'),
 	0 => $l->t('Everything'),
 ];
+$trendLabels = [
+	0 => $l->t('None'),
+	1 => $l->t('Light'),
+	2 => $l->t('Medium'),
+	3 => $l->t('Strong'),
+];
 ?>
 <div id="app-content">
 	<div id="healthbridge-charts" class="healthbridge-charts"
@@ -21,10 +27,15 @@ $periodLabels = [
 					</button>
 				<?php endforeach; ?>
 			</div>
-			<button type="button" class="hb-trend" aria-pressed="false"
-					title="<?php p($l->t('Smooths the ups and downs of single days to show the direction: each point is the average of the days around it.')); ?>">
-				<?php p($l->t('Trend')); ?>
-			</button>
+			<div class="hb-filters" role="group" aria-label="<?php p($l->t('Trend')); ?>"
+				 title="<?php p($l->t('Smooths the ups and downs of single days to show the direction. Light and medium: each point is the average of the days around it. Strong: the underlying curve only.')); ?>">
+				<span class="hb-filter-label"><?php p($l->t('Trend')); ?></span>
+				<?php foreach ($_['trends'] as $level): ?>
+					<button type="button" class="hb-trend" data-level="<?php p((string)$level); ?>" aria-pressed="false">
+						<?php p($trendLabels[$level] ?? (string)$level); ?>
+					</button>
+				<?php endforeach; ?>
+			</div>
 			<div class="hb-sources" role="group" aria-label="<?php p($l->t('Sources shown')); ?>" hidden></div>
 		</header>
 
@@ -82,6 +93,7 @@ $periodLabels = [
 				  data-import-failed="<?php p($l->t('The import of %s failed. The settings give the reason, under "Import a file".', ['{date}'])); ?>"
 				  data-others="<?php p($l->t('Other measures (%s)', ['{count}'])); ?>"
 				  data-trend-over="<?php p($l->t('trend, average over %s days', ['{days}'])); ?>"
+				  data-trend-strong="<?php p($l->t('underlying trend')); ?>"
 				  data-trend-latest="<?php p($l->t('Trend on %s', ['{date}'])); ?>"
 				  data-trend-change="<?php p($l->t('%1$s since %2$s', ['{change}', '{date}'])); ?>"
 				  data-trend-stable="<?php p($l->t('Stable since %s', ['{date}'])); ?>"

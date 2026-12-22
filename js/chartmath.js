@@ -129,12 +129,35 @@
 		return ticks
 	}
 
+	/**
+	 * Path of a curve through points given in pixels, as [x, y] pairs: no
+	 * corner where two segments meet. Each stretch leaves a point in the
+	 * direction of its two neighbours (Catmull-Rom, written as Bézier curves).
+	 */
+	function smoothPath(points) {
+		if (points.length === 0) {
+			return ''
+		}
+		const fixed = (value) => value.toFixed(1)
+		let path = 'M' + fixed(points[0][0]) + ',' + fixed(points[0][1])
+		for (let i = 0; i < points.length - 1; i++) {
+			const before = points[Math.max(0, i - 1)]
+			const from = points[i]
+			const to = points[i + 1]
+			const after = points[Math.min(points.length - 1, i + 2)]
+			path += ' C' + fixed(from[0] + (to[0] - before[0]) / 6) + ',' + fixed(from[1] + (to[1] - before[1]) / 6)
+				+ ' ' + fixed(to[0] - (after[0] - from[0]) / 6) + ',' + fixed(to[1] - (after[1] - from[1]) / 6)
+				+ ' ' + fixed(to[0]) + ',' + fixed(to[1])
+		}
+		return path
+	}
+
 	/** Length of a bucket in seconds, to size the columns. */
 	function bucketSeconds(bucket) {
 		return bucket === 'month' ? 30.44 * DAY : bucket === 'week' ? 7 * DAY : DAY
 	}
 
-	const api = { niceStep, durationStep, valueAxis, scale, nearest, hoursMinutes, timeTicks, bucketSeconds }
+	const api = { niceStep, durationStep, valueAxis, scale, nearest, hoursMinutes, timeTicks, bucketSeconds, smoothPath }
 	root.HealthBridgeMath = api
 	if (typeof module !== 'undefined' && module.exports) {
 		module.exports = api

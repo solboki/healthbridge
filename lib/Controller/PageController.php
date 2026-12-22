@@ -32,6 +32,9 @@ class PageController extends Controller {
 	/** Choices of the period filter, in days. 0 means "everything". */
 	public const PERIODS = [30, 90, 365, 0];
 
+	/** Choices of the trend filter: none, light, medium, strong. */
+	public const TRENDS = [SeriesBuilder::TREND_NONE, SeriesBuilder::TREND_LIGHT, SeriesBuilder::TREND_MEDIUM, SeriesBuilder::TREND_STRONG];
+
 	private const CHUNK = 5000;
 
 	/** The page lists the most recent workouts of the period, not all of them. */
@@ -70,6 +73,7 @@ class PageController extends Controller {
 			'importStatusUrl' => $this->urlGenerator->linkToRoute('healthbridge.import.status'),
 			'settingsUrl' => $this->urlGenerator->linkToRoute('settings.PersonalSettings.index', ['section' => Application::APP_ID]),
 			'periods' => self::PERIODS,
+			'trends' => self::TRENDS,
 		]);
 	}
 
@@ -82,13 +86,13 @@ class PageController extends Controller {
 		if ($this->userId === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
-		return new JSONResponse($this->data($this->userId, in_array($days, self::PERIODS, true) ? $days : 90, $trend === 1));
+		return new JSONResponse($this->data($this->userId, in_array($days, self::PERIODS, true) ? $days : 90, in_array($trend, self::TRENDS, true) ? $trend : SeriesBuilder::TREND_NONE));
 	}
 
 	/**
 	 * @return array<string, mixed>
 	 */
-	public function data(string $userId, int $days, bool $trend = false): array {
+	public function data(string $userId, int $days, int $trend = SeriesBuilder::TREND_NONE): array {
 		$now = $this->time->getTime();
 		$zone = $this->timeZone->getTimeZone();
 		$from = $days > 0
@@ -113,6 +117,7 @@ class PageController extends Controller {
 			foreach ($section['charts'] as $chart) {
 				$charts[] = $this->describe($chart) + [
 					'main' => in_array($chart['id'], MeasureType::MAIN[$section['section']] ?? [], true),
+					'trend' => $trend,
 					'window' => $builder->trendWindow($chart['id']),
 				];
 				foreach ($chart['series'] as $one) {

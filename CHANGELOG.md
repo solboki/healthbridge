@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+- Trend view: three strengths instead of one switch. "Medium" is the former trend view; "Light" averages over half as many days.
+- "Strong" draws the underlying curve only: at regular dates, a line is fitted to the measures around with a bell-shaped weight an eighth of the period wide. No bump is left, the curve does not flatten near its ends, never goes beyond what was measured, and stops where nothing was measured for long. It is drawn as a curve, not as segments.
+- `series?trend=` now takes 1 (light), 2 (medium) or 3 (strong).
+
 ## 0.10.1
 
 - Trend view: heart, activity, sleep, stress and training are smoothed over twice as many days (14, 30, 60 or 180) as body and girth measures, which keep 7, 14, 30 or 90.

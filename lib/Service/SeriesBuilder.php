@@ -19,7 +19,8 @@ use OCA\HealthBridge\Model\MeasureType;
  * In trend view every type becomes one value per day, then each day takes
  * the mean of the measured days around it: the ups and downs of single days
  * fade and the direction shows. A day without a measure is never counted as
- * zero.
+ * zero. The strong trend goes further: it draws the underlying curve, with
+ * no bump left.
  *
  * Pure computation: no database, no translation, which makes it easy to test.
  */
@@ -40,11 +41,25 @@ class SeriesBuilder {
 	 * little smoothing. What the body does (heart, activity, sleep, stress)
 	 * changes a lot from one day to the next and needs twice as much.
 	 */
-	private const TREND_WINDOWS = [45 => 7, 120 => 14, 400 => 30];
-	private const TREND_WINDOW_LONG = 90;
-	private const TREND_WINDOWS_WIDE = [45 => 14, 120 => 30, 400 => 60];
-	private const TREND_WINDOW_LONG_WIDE = 180;
+	private const TREND_UNTIL = [45, 120, 400];
+	private const TREND_WINDOWS = [
+		self::TREND_LIGHT => ['steady' => [3, 7, 14, 45], 'lively' => [7, 14, 30, 90]],
+		self::TREND_MEDIUM => ['steady' => [7, 14, 30, 90], 'lively' => [14, 30, 60, 180]],
+	];
 	private const STEADY_SECTIONS = ['body', 'girth'];
+
+	public const TREND_NONE = 0;
+	public const TREND_LIGHT = 1;
+	public const TREND_MEDIUM = 2;
+	/** The underlying curve: no window of days, a bell-shaped weighting over the whole period. */
+	public const TREND_STRONG = 3;
+
+	/** The strong trend weighs the days around a date with a bell this wide: an eighth of the period. */
+	private const STRONG_SPREAD = 8;
+	private const STRONG_POINTS = 80;
+	private const STRONG_BINS = 240;
+	/** Further than this from any measure, the strong trend draws nothing rather than guess. */
+	private const STRONG_MIN_WEIGHT = 0.6;
 
 	/** The two blood pressure values share one chart. */
 	private const COMBINED = [
@@ -64,13 +79,16 @@ class SeriesBuilder {
 		private int $from,
 		private int $to,
 		private DateTimeZone $zone,
-		private bool $trend = false,
+		private int $trend = self::TREND_NONE,
 	) {
 	}
 
-	/** Days the moving average of the trend view spans for a type; null outside the trend view. */
+	/**
+	 * Days the moving average of the trend view spans for a type. Null
+	 * outside the trend view, and for the strong trend, which has no window.
+	 */
 	public function trendWindow(string $type): ?int {
-		if (!$this->trend) {
+		if (!isset(self::TREND_WINDOWS[$this->trend])) {
 			return null;
 		}
 		$steady = false;
@@ -78,17 +96,21 @@ class SeriesBuilder {
 			$steady = $steady || in_array($type, MeasureType::SECTIONS[$section], true);
 		}
 		$days = ($this->to - $this->from) / 86400;
-		foreach ($steady ? self::TREND_WINDOWS : self::TREND_WINDOWS_WIDE as $until => $window) {
+		$windows = self::TREND_WINDOWS[$this->trend][$steady ? 'steady' : 'lively'];
+		foreach (self::TREND_UNTIL as $rank => $until) {
 			if ($days <= $until) {
-				return $window;
+				return $windows[$rank];
 			}
 		}
-		return $steady ? self::TREND_WINDOW_LONG : self::TREND_WINDOW_LONG_WIDE;
+		return $windows[count(self::TREND_UNTIL)];
 	}
 
 	public function totalBucket(): string {
 		$days = ($this->to - $this->from) / 86400;
-		if ($this->trend) {
+		if ($this->trend === self::TREND_STRONG) {
+			return self::BUCKET_DAY; // the curve has few points, whatever the period
+		}
+		if ($this->trend !== self::TREND_NONE) {
 			// A smoothed line can carry one point per day much longer than columns can.
 			return $days <= self::WEEKLY_UNTIL ? self::BUCKET_DAY : self::BUCKET_WEEK;
 		}
@@ -97,6 +119,9 @@ class SeriesBuilder {
 
 	/** Readings are only averaged (per week) over very long periods. */
 	public function readingBucket(): ?string {
+		if ($this->trend === self::TREND_STRONG) {
+			return null;
+		}
 		return ($this->to - $this->from) / 86400 <= self::WEEKLY_UNTIL ? null : self::BUCKET_WEEK;
 	}
 
@@ -175,7 +200,7 @@ class SeriesBuilder {
 			$bucket = $this->readingBucket();
 			foreach ($this->readings[$type] ?? [] as $provider => $points) {
 				usort($points, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
-				if ($this->trend) {
+				if ($this->trend !== self::TREND_NONE) {
 					// Several readings of one day count as one day.
 					$points = $this->smooth($this->average($points, self::BUCKET_DAY), $type);
 				}
@@ -207,6 +232,9 @@ class SeriesBuilder {
 	 * @return list<array{0: int, 1: float}>
 	 */
 	private function smooth(array $points, string $type): array {
+		if ($this->trend === self::TREND_STRONG) {
+			return $this->underlying($points);
+		}
 		$window = $this->trendWindow($type);
 		if ($window === null) {
 			return $points;
@@ -228,6 +256,71 @@ class SeriesBuilder {
 			$smoothed[] = [$time, round($sum / ($last - $first + 1), 3)];
 		}
 		return $smoothed;
+	}
+
+	/**
+	 * The underlying curve of a series. At regular dates between the first
+	 * and the last measure, a straight line is fitted to the measures around,
+	 * each weighing less the further it is (a bell-shaped weight), and the
+	 * curve takes the height of that line. The result has no bump of its own,
+	 * and does not flatten near both ends as a plain average would.
+	 *
+	 * @param list<array{0: int, 1: float}> $points one per day, oldest first
+	 * @return list<array{0: int, 1: float}>
+	 */
+	private function underlying(array $points): array {
+		$count = count($points);
+		if ($count < 2) {
+			return $points;
+		}
+		$first = $points[0][0];
+		$last = $points[$count - 1][0];
+		$sigma = max(2 * 86400, ($this->to - $this->from) / self::STRONG_SPREAD);
+
+		// Years of daily values are first gathered in at most a few hundred heaps.
+		$width = max(86400, ($last - $first) / self::STRONG_BINS);
+		$bins = [];
+		$low = INF;
+		$high = -INF;
+		foreach ($points as [$time, $value]) {
+			$bin = (int)floor(($time - $first) / $width);
+			$bins[$bin] ??= [0.0, 0.0, 0];
+			$bins[$bin][0] += $time;
+			$bins[$bin][1] += $value;
+			$bins[$bin][2]++;
+			$low = min($low, $value);
+			$high = max($high, $value);
+		}
+		$heaps = [];
+		foreach ($bins as [$times, $values, $size]) {
+			$heaps[] = [$times / $size, $values / $size, $size];
+		}
+
+		$curve = [];
+		for ($step = 0; $step <= self::STRONG_POINTS; $step++) {
+			$at = $first + ($last - $first) * $step / self::STRONG_POINTS;
+			$s0 = $s1 = $s2 = $t0 = $t1 = 0.0;
+			foreach ($heaps as [$time, $value, $size]) {
+				$x = ($time - $at) / $sigma;
+				if (abs($x) > 3) {
+					continue;
+				}
+				$weight = $size * exp(-0.5 * $x * $x);
+				$s0 += $weight;
+				$s1 += $weight * $x;
+				$s2 += $weight * $x * $x;
+				$t0 += $weight * $value;
+				$t1 += $weight * $x * $value;
+			}
+			if ($s0 < self::STRONG_MIN_WEIGHT) {
+				continue; // a long stretch without a measure
+			}
+			$spread = $s0 * $s2 - $s1 * $s1;
+			$height = $spread > 1e-9 * $s0 * $s0 ? ($s2 * $t0 - $s1 * $t1) / $spread : $t0 / $s0;
+			// A fitted line may point beyond anything ever measured: it stops there.
+			$curve[] = [(int)round($at), round(max($low, min($high, $height)), 3)];
+		}
+		return $curve;
 	}
 
 	/**

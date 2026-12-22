@@ -64,6 +64,15 @@ body[data-theme-dark-highcontrast] .healthbridge-charts {
 	gap: 4px;
 }
 
+.hb-filters {
+	align-items: center;
+}
+
+.hb-filter-label {
+	margin-right: 4px;
+	color: var(--hb-text-secondary);
+}
+
 .hb-period[aria-pressed="true"],
 .hb-trend[aria-pressed="true"] {
 	background-color: var(--color-primary-element, #00679e);

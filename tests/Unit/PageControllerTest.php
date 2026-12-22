@@ -114,7 +114,8 @@ class PageControllerTest extends TestCase {
 		self::assertFalse($charts['respiratory_rate_sleep_avg']['main']);
 		// The sources to choose from, by name.
 		self::assertSame([['id' => 'garmin', 'name' => 'Garmin'], ['id' => 'withings', 'name' => 'Withings']], $data['sources']);
-		self::assertFalse($data['trend']);
+		self::assertSame(0, $data['trend']);
+		self::assertSame(0, $charts['steps']['trend']);
 		self::assertNull($charts['steps']['window']);
 
 		self::assertTrue($charts['sleep_duration']['duration']);
@@ -122,22 +123,28 @@ class PageControllerTest extends TestCase {
 		self::assertStringNotContainsString('alice', json_encode($data));
 	}
 
-	public function testTheTrendViewIsAskedWithOne(): void {
+	public function testTheTrendViewIsAskedByItsLevel(): void {
 		$controller = $this->controller();
 		$this->measures->method('findForUser')->willReturn([
 			$this->measure('steps', 'garmin', 6000.0, self::NOW - 2 * 86400),
 			$this->measure('steps', 'garmin', 9000.0, self::NOW - 86400),
 		]);
 
-		$data = $controller->series(90, 1)->getData();
-		self::assertTrue($data['trend']);
+		$data = $controller->series(90, 2)->getData();
+		self::assertSame(2, $data['trend']);
 		$steps = $data['sections'][0]['charts'][0];
+		self::assertSame(2, $steps['trend']);
 		self::assertSame(30, $steps['window']);
 		self::assertSame('day', $steps['bucket']);
 		self::assertSame([7500.0, 7500.0], array_column($steps['series'][0]['points'], 1));
 
 		// Anything else is the normal view.
-		self::assertFalse($controller->series(90, 7)->getData()['trend']);
+		self::assertSame(0, $controller->series(90, 7)->getData()['trend']);
+		self::assertSame(14, $controller->series(90, 1)->getData()['sections'][0]['charts'][0]['window']);
+		// The strong trend has no window of days.
+		$strong = $controller->series(90, 3)->getData()['sections'][0]['charts'][0];
+		self::assertSame(3, $strong['trend']);
+		self::assertNull($strong['window']);
 	}
 
 	public function testEverythingStartsAtTheOldestMeasure(): void {
@@ -171,7 +178,7 @@ class PageControllerTest extends TestCase {
 	public function testThePageTemplateRenders(): void {
 		$this->controller();
 		$l = $this->l10n;
-		$_ = ['seriesUrl' => '/apps/healthbridge/series', 'importStatusUrl' => '/apps/healthbridge/import/status', 'settingsUrl' => '/settings/user/healthbridge', 'periods' => PageController::PERIODS];
+		$_ = ['seriesUrl' => '/apps/healthbridge/series', 'importStatusUrl' => '/apps/healthbridge/import/status', 'settingsUrl' => '/settings/user/healthbridge', 'periods' => PageController::PERIODS, 'trends' => PageController::TRENDS];
 		ob_start();
 		try {
 			include __DIR__ . '/../../templates/main.php';
@@ -193,7 +200,11 @@ class PageControllerTest extends TestCase {
 		self::assertStringContainsString('data-week-of="Semaine du {date}"', $html);
 		self::assertStringContainsString('data-latest="Dernière valeur, {date}"', $html);
 		// The trend view and the choice of sources.
-		self::assertMatchesRegularExpression('/<button type="button" class="hb-trend" aria-pressed="false"\s+title="[^"]+">\s*Tendance\s*<\/button>/', $html);
+		self::assertStringContainsString('<span class="hb-filter-label">Tendance</span>', $html);
+		foreach (['Aucune', 'Légère', 'Moyenne', 'Forte'] as $level => $label) {
+			self::assertMatchesRegularExpression('/<button type="button" class="hb-trend" data-level="' . $level . '" aria-pressed="false">\s*' . $label . '\s*<\/button>/', $html);
+		}
+		self::assertStringContainsString('data-trend-strong="tendance de fond"', $html);
 		self::assertStringContainsString('<div class="hb-sources" role="group" aria-label="Sources affichées" hidden></div>', $html);
 		self::assertStringContainsString('data-others="Autres mesures ({count})"', $html);
 		self::assertStringContainsString('data-trend-over="tendance, moyenne sur {days} jours"', $html);
