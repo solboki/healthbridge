@@ -108,24 +108,6 @@
 			}
 			return ticks
 		}
-		if (days <= 200 && wanted >= 6) {
-			// A few months, and room asked for many dates: the 1st and the 15th of each month.
-			const cursor = new Date(from * 1000)
-			cursor.setHours(0, 0, 0, 0)
-			cursor.setDate(1)
-			for (let i = 0; cursor.getTime() / 1000 <= to && i < 100; i++) {
-				if (cursor.getTime() / 1000 >= from) {
-					ticks.push({ time: cursor.getTime() / 1000, kind: 'day' })
-				}
-				if (cursor.getDate() === 1) {
-					cursor.setDate(15)
-				} else {
-					cursor.setDate(1)
-					cursor.setMonth(cursor.getMonth() + 1)
-				}
-			}
-			return ticks
-		}
 		const months = days / 30.44
 		let stepMonths = 1
 		for (const candidate of [1, 2, 3, 6, 12, 24, 60, 120]) {

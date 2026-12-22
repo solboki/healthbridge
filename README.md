@@ -78,7 +78,7 @@ L'entrée « Santé » du menu principal ouvre une page de graphiques : un graph
 - Les mesures ponctuelles (poids, tension…) sont des courbes.
 - Les totaux par jour (pas, sommeil…) sont des colonnes. Sur une longue période, ils deviennent des moyennes par semaine, puis par mois ; le sous-titre du graphique le précise.
 - Si deux fabricants fournissent la même mesure, chacun a sa courbe et garde toujours la même couleur.
-- Sous chaque graphique, l'axe des dates donne le premier et le dernier jour de la période, et entre les deux autant de repères que la largeur le permet (jours, 1er et 15 du mois, mois ou années selon la période). Un petit trait marque chaque repère, nommé ou non.
+- Sous chaque graphique, l'axe des dates donne le premier et le dernier jour de la période, et entre les deux autant de repères que la largeur le permet (des jours sur la vue 30 jours ; au-delà, seulement des mois avec leur année, comme « juin 15 » ou « déc. 26 »). Un petit trait marque chaque repère, nommé ou non.
 - Chaque graphique affiche sa dernière valeur. Le survol, ou les flèches du clavier, donne la valeur à une date. « Afficher en tableau » donne les mêmes chiffres en clair.
 - Chaque thème montre d'abord ses mesures principales (par exemple le poids, le taux de masse grasse et la masse musculaire pour le corps). Les autres attendent sous « Autres mesures », à déplier. La page se souvient de ce que vous avez déplié.
 - Quand plusieurs sources ont des données, un bouton par source apparaît en haut de la page. Cliquez pour masquer ou réafficher une source ; le choix est gardé sur l'appareil.

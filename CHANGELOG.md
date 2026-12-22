@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.2
+
+- Charts: from 90 days on, the axis of dates names months with their year only ("juin 15", "déc. 26"), at both ends and between them. Days are named on the 30-day view only.
+
 ## 0.11.1
 
 - Charts: the axis of dates names the first and the last day of the period at its two ends, and as many dates between them as fit without touching (days, the 1st and 15th of months, months or years, by length of the period). A small mark stands under every date, named or not.

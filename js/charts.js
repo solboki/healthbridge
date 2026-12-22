@@ -62,9 +62,6 @@ document.addEventListener('DOMContentLoaded', () => {
 	const fullDayFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'long', year: 'numeric' }), 'en')
 	const monthFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { month: 'short', year: '2-digit' }), 'en')
 	const fullMonthFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { month: 'long', year: 'numeric' }), 'en')
-	const monthOnlyFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { month: 'short' }), 'en')
-	const shortDateFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { day: '2-digit', month: '2-digit', year: '2-digit' }), 'en')
-	const yearFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { year: 'numeric' }), 'en')
 	const timeFormat = safeFormat((l) => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }), 'en')
 	const numberFormats = {}
 	const formatNumber = (value, digits) => {
@@ -204,8 +201,8 @@ document.addEventListener('DOMContentLoaded', () => {
 			label.textContent = words
 			picture.appendChild(label)
 		}
-		// With the year at both ends, a month between them needs no year of its own.
-		const endOf = (time) => (days <= 62 ? dayFormat : shortDateFormat).format(new Date(time * 1000))
+		// Days are named up to two months. Beyond, a month and its year say enough, at the ends too.
+		const endOf = (time) => (days <= 62 ? dayFormat : monthFormat).format(new Date(time * 1000))
 		const first = endOf(period.from)
 		const last = endOf(period.to)
 		mark(margin.left)
@@ -214,14 +211,14 @@ document.addEventListener('DOMContentLoaded', () => {
 		write(right, 'end', last)
 		const between = math.timeTicks(period.from, period.to, 12).map((tick) => {
 			const date = new Date(tick.time * 1000)
-			const words = tick.kind === 'year' ? yearFormat.format(date)
-				: tick.kind === 'day' ? dayFormat.format(date)
-					: days <= 400 ? monthOnlyFormat.format(date) : monthFormat.format(date)
+			const words = (tick.kind === 'day' ? dayFormat : monthFormat).format(date)
 			return { centre: x(tick.time), width: widthOf(words), words }
 		}).filter((label) => label.centre > margin.left + 2 && label.centre < right - 2)
 		between.forEach((label) => mark(label.centre))
-		math.fitLabels(between, [[margin.left, margin.left + widthOf(first)], [right - widthOf(last), right]], 8)
-			.forEach((index) => write(between[index].centre, 'middle', between[index].words))
+		// A month already named at one end is not named twice.
+		const named = between.filter((label) => label.words !== first && label.words !== last)
+		math.fitLabels(named, [[margin.left, margin.left + widthOf(first)], [right - widthOf(last), right]], 8)
+			.forEach((index) => write(named[index].centre, 'middle', named[index].words))
 
 		// Marks.
 		const baseline = y(axis.min)
