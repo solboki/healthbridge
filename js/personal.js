@@ -213,14 +213,32 @@ document.addEventListener('DOMContentLoaded', () => {
 	// The Gadgetbridge file to follow in the files of the user.
 	const gadgetbridge = root.querySelector('.healthbridge-gadgetbridge')
 	if (gadgetbridge) {
+		// What went wrong is said next to the field, not at the top of the page.
+		const note = gadgetbridge.querySelector('.healthbridge-gadgetbridge-note')
 		const save = (button, path) => {
 			button.disabled = true
+			note.hidden = true
 			hb.request('PUT', gadgetbridge.dataset.saveUrl, { path })
 				.then(() => window.location.assign(window.location.pathname))
 				.catch((error) => {
 					button.disabled = false
-					hb.show(root, error.message === 'HTTP 404' ? text.gadgetbridgeMissing : text.failed)
+					note.textContent = error.message === 'HTTP 404' ? text.gadgetbridgeMissing : text.failed
+					note.hidden = false
 				})
+		}
+		// The file picker of Nextcloud, when the page has it: the place is saved as soon as it is chosen.
+		const pick = gadgetbridge.querySelector('.healthbridge-gadgetbridge-pick')
+		const dialogs = window.OC && window.OC.dialogs
+		if (pick && dialogs && typeof dialogs.filepicker === 'function') {
+			pick.hidden = false
+			pick.addEventListener('click', () => {
+				dialogs.filepicker(pick.dataset.title, (path) => {
+					if (typeof path === 'string' && path !== '') {
+						gadgetbridge.elements.path.value = path.replace(/^\/+/, '')
+						save(pick, path)
+					}
+				}, false, undefined, true, undefined, undefined, { allowDirectoryChooser: true })
+			})
 		}
 		gadgetbridge.addEventListener('submit', (event) => {
 			event.preventDefault()

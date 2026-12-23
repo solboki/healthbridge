@@ -316,6 +316,8 @@
     "Read now" : "Lire maintenant",
     "Stop following" : "Ne plus suivre",
     "The file will be read within a few minutes. Reload this page to see the result." : "Le fichier sera lu d'ici quelques minutes. Rechargez cette page pour voir le résultat.",
-    "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s." : "Dernière lecture : %1$s. Mesures ajoutées ou corrigées : %2$s. Séances de sport : %3$s."
+    "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s." : "Dernière lecture : %1$s. Mesures ajoutées ou corrigées : %2$s. Séances de sport : %3$s.",
+    "Gadgetbridge file, or its folder" : "Fichier Gadgetbridge, ou son dossier",
+    "Choose in my files" : "Choisir dans mes fichiers"
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

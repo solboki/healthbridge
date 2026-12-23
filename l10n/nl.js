@@ -318,6 +318,8 @@ OC.L10N.register(
     "Read now": "Nu lezen",
     "Stop following": "Niet meer volgen",
     "The file will be read within a few minutes. Reload this page to see the result.": "Het bestand wordt binnen enkele minuten gelezen. Herlaad deze pagina om het resultaat te zien.",
-    "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s.": "Laatst gelezen: %1$s. Toegevoegde of gecorrigeerde metingen: %2$s. Trainingen: %3$s."
+    "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s.": "Laatst gelezen: %1$s. Toegevoegde of gecorrigeerde metingen: %2$s. Trainingen: %3$s.",
+    "Gadgetbridge file, or its folder": "Gadgetbridge-bestand of de map ervan",
+    "Choose in my files": "Kiezen in mijn bestanden"
 },
 "nplurals=2; plural=(n != 1);");

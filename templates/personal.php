@@ -145,11 +145,14 @@
 			<input type="text" id="hb-gadgetbridge-path" name="path" value="<?php p($gb['path']); ?>"
 				   placeholder="Gadgetbridge/Gadgetbridge.db" autocomplete="off" spellcheck="false">
 		</p>
+		<button type="button" class="healthbridge-gadgetbridge-pick" hidden
+				data-title="<?php p($l->t('Gadgetbridge file, or its folder')); ?>"><?php p($l->t('Choose in my files')); ?></button>
 		<button type="submit" class="primary"><?php p($l->t('Save')); ?></button>
 		<?php if ($gb['path'] !== ''): ?>
 			<button type="button" class="healthbridge-gadgetbridge-check"><?php p($l->t('Read now')); ?></button>
 			<button type="button" class="healthbridge-gadgetbridge-stop"><?php p($l->t('Stop following')); ?></button>
 		<?php endif; ?>
+		<p class="healthbridge-import-state healthbridge-gadgetbridge-note" role="alert" hidden></p>
 		<?php if (!$gb['available']): ?>
 			<p class="healthbridge-import-state" role="status"><?php p($gbErrors['no_sqlite']); ?></p>
 		<?php elseif ($gb['state']['status'] === 'waiting'): ?>

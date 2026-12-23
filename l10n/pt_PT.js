@@ -318,6 +318,8 @@ OC.L10N.register(
     "Read now": "Ler agora",
     "Stop following": "Deixar de seguir",
     "The file will be read within a few minutes. Reload this page to see the result.": "O ficheiro será lido dentro de alguns minutos. Recarregue esta página para ver o resultado.",
-    "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s.": "Última leitura: %1$s. Medições adicionadas ou corrigidas: %2$s. Treinos: %3$s."
+    "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s.": "Última leitura: %1$s. Medições adicionadas ou corrigidas: %2$s. Treinos: %3$s.",
+    "Gadgetbridge file, or its folder": "Ficheiro do Gadgetbridge ou a respetiva pasta",
+    "Choose in my files": "Escolher nos meus ficheiros"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

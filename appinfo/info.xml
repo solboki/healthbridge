@@ -17,7 +17,7 @@
 What leaves your server: requests to the manufacturers you connect, and nothing else. Garmin and Renpho offer no official access to individuals: their connections are unofficial, optional, and may stop working without notice.
 
 Interface in English, French, German, Spanish, Italian, Dutch and Portuguese.]]></description>
-	<version>0.13.0</version>
+	<version>0.13.1</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author>Boris Solodki</author>
 	<namespace>HealthBridge</namespace>

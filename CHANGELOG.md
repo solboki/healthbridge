@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- Gadgetbridge: the file or its folder can be chosen with the file picker of Nextcloud ("Choose in my files") instead of typing its place. A place that holds nothing is now said next to the field, where it can be seen.
+
 ## 0.13.0
 
 - Gadgetbridge: the database that the Gadgetbridge app exports (Android, and SailfishOS with Android support) is read. Give the place of the file, or of its folder, in your Nextcloud files: once an hour, the file is read again if it changed. The first reading brings the whole history, the next ones what is new. The file can also be sent once through "Import a file".
