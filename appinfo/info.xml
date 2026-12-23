@@ -9,6 +9,7 @@
 - Your server talks directly to the manufacturer. No third-party relay.
 - Access tokens are stored encrypted.
 - Import of a file for what has no connection: export of Apple Health, CSV file of Renpho.
+- Gadgetbridge: the database this app exports into your Nextcloud files is read again each time it changes.
 - Charts of your weight, heart, activity and sleep, over the period you choose, with a trend view that smooths daily ups and downs.
 - Your data is yours: read-only API, CSV and JSON export, one-click deletion.
 - An assistant that speaks MCP (Model Context Protocol) can read your measures, if you give it an app password. Read-only.
@@ -16,7 +17,7 @@
 What leaves your server: requests to the manufacturers you connect, and nothing else. Garmin and Renpho offer no official access to individuals: their connections are unofficial, optional, and may stop working without notice.
 
 Interface in English, French, German, Spanish, Italian, Dutch and Portuguese.]]></description>
-	<version>0.12.1</version>
+	<version>0.13.0</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author>Boris Solodki</author>
 	<namespace>HealthBridge</namespace>
@@ -31,6 +32,7 @@ Interface in English, French, German, Spanish, Italian, Dutch and Portuguese.]]>
 	</dependencies>
 	<background-jobs>
 		<job>OCA\HealthBridge\BackgroundJob\SyncJob</job>
+		<job>OCA\HealthBridge\BackgroundJob\GadgetbridgeJob</job>
 	</background-jobs>
 	<settings>
 		<admin>OCA\HealthBridge\Settings\Admin</admin>

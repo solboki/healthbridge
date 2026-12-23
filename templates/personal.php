@@ -94,7 +94,7 @@
 
 	<h3><?php p($l->t('Import a file')); ?></h3>
 	<p class="settings-hint">
-		<?php p($l->t('For what cannot be fetched from a manufacturer. Two kinds of files are read: the export of the Apple Health app (export.zip) and the CSV file of the Renpho app.')); ?>
+		<?php p($l->t('For what cannot be fetched from a manufacturer. Three kinds of files are read: the export of the Apple Health app (export.zip), the CSV file of the Renpho app and the database of the Gadgetbridge app.')); ?>
 		<?php p($l->t('The file is read on your server, then erased. Only the measures are kept.')); ?>
 	</p>
 	<?php
@@ -112,7 +112,7 @@
 		  data-sources="<?php p(json_encode($sourceNames)); ?>">
 		<p>
 			<label for="hb-import-file"><?php p($l->t('File to import')); ?></label><br>
-			<input type="file" id="hb-import-file" name="file" accept=".zip,.xml,.csv,application/zip,text/csv,text/xml">
+			<input type="file" id="hb-import-file" name="file" accept=".zip,.xml,.csv,.db,.sqlite,application/zip,text/csv,text/xml">
 		</p>
 		<p>
 			<input type="checkbox" class="checkbox" id="hb-import-skip" name="skip" checked>
@@ -120,6 +120,50 @@
 		</p>
 		<button type="submit" class="primary"><?php p($l->t('Import')); ?></button>
 		<p class="healthbridge-import-state" role="status" hidden></p>
+	</form>
+	<h3><?php p($l->t('Follow a Gadgetbridge file')); ?></h3>
+	<p class="settings-hint">
+		<?php p($l->t('Gadgetbridge is a free app for Android that reads watches and bands without the service of their maker. In its settings, turn on the automatic export of its database, into a folder that your phone sends to your Nextcloud files. Then give here the place of that file, or of its folder.')); ?>
+		<?php p($l->t('The file is read again each time it changes: the first time for the whole history, then for what is new. It stays in your files and nothing is written into it. Only the measures and the workouts are copied.')); ?>
+	</p>
+	<?php
+	$gb = $_['gadgetbridge'];
+	$gbErrors = [
+		'missing' => $l->t('No Gadgetbridge file was found at this place.'),
+		'no_sqlite' => $l->t('This server cannot open this kind of file: the SQLite module of PHP is missing. Ask your administrator.'),
+		'unknown_format' => $l->t('This file is not a database of Gadgetbridge.'),
+		'unreadable' => $l->t('The file could not be read. It will be tried again when it changes.'),
+		'too_large' => $l->t('The file is too large.'),
+		'empty' => $l->t('No measure that can be used was found in this file.'),
+	];
+	?>
+	<form class="healthbridge-import healthbridge-gadgetbridge" novalidate
+		  data-save-url="<?php p($gb['saveUrl']); ?>"
+		  data-check-url="<?php p($gb['checkUrl']); ?>">
+		<p>
+			<label for="hb-gadgetbridge-path"><?php p($l->t('Place in your files')); ?></label><br>
+			<input type="text" id="hb-gadgetbridge-path" name="path" value="<?php p($gb['path']); ?>"
+				   placeholder="Gadgetbridge/Gadgetbridge.db" autocomplete="off" spellcheck="false">
+		</p>
+		<button type="submit" class="primary"><?php p($l->t('Save')); ?></button>
+		<?php if ($gb['path'] !== ''): ?>
+			<button type="button" class="healthbridge-gadgetbridge-check"><?php p($l->t('Read now')); ?></button>
+			<button type="button" class="healthbridge-gadgetbridge-stop"><?php p($l->t('Stop following')); ?></button>
+		<?php endif; ?>
+		<?php if (!$gb['available']): ?>
+			<p class="healthbridge-import-state" role="status"><?php p($gbErrors['no_sqlite']); ?></p>
+		<?php elseif ($gb['state']['status'] === 'waiting'): ?>
+			<p class="healthbridge-import-state" role="status"><?php p($l->t('The file will be read within a few minutes. Reload this page to see the result.')); ?></p>
+		<?php elseif ($gb['state']['status'] === 'done'): ?>
+			<p class="healthbridge-import-state" role="status">
+				<?php p($l->t('Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s.', [$l->l('datetime', $gb['state']['time'] ?? 0), (string)($gb['state']['added'] ?? 0), (string)($gb['state']['workouts'] ?? 0)])); ?>
+				<?php if ($gb['state']['partial'] ?? false): ?>
+					<?php p($l->t('The file was damaged: only its beginning was read.')); ?>
+				<?php endif; ?>
+			</p>
+		<?php elseif ($gb['state']['status'] === 'failed'): ?>
+			<p class="healthbridge-import-state" role="status"><?php p($gbErrors[$gb['state']['error'] ?? ''] ?? $l->t('The import failed.')); ?></p>
+		<?php endif; ?>
 	</form>
 	<?php foreach ($_['imported'] as $source): ?>
 		<div class="healthbridge-provider">
@@ -218,9 +262,11 @@
 			  data-import-since="<?php p($l->t('Reading started at %s.', ['{time}'])); ?>"
 			  data-import-done="<?php p($l->t('Last import: %1$s, %2$s. Measures added or corrected: %3$s. Workouts: %4$s.', ['{source}', '{date}', '{added}', '{workouts}'])); ?>"
 			  data-import-partial="<?php p($l->t('The file was damaged: only its beginning was read.')); ?>"
-			  data-import-error-unknown_format="<?php p($l->t('This file is neither an export of Apple Health nor a CSV file of Renpho.')); ?>"
+			  data-import-error-unknown_format="<?php p($l->t('This file is not an export of Apple Health, a CSV file of Renpho or a database of Gadgetbridge.')); ?>"
 			  data-import-error-unreadable="<?php p($l->t('The file could not be read. Make the export again, then send it again.')); ?>"
 			  data-import-error-too_large="<?php p($l->t('The file is too large.')); ?>"
+			  data-import-error-no_sqlite="<?php p($l->t('This server cannot open this kind of file: the SQLite module of PHP is missing. Ask your administrator.')); ?>"
+			  data-gadgetbridge-missing="<?php p($l->t('No Gadgetbridge file was found at this place.')); ?>"
 			  data-import-error-empty="<?php p($l->t('No measure that can be used was found in this file.')); ?>"
 			  data-import-error-interrupted="<?php p($l->t('The import was interrupted. Please send the file again.')); ?>"
 			  data-import-error-error="<?php p($l->t('The import failed.')); ?>"></template>

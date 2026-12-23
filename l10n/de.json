@@ -246,7 +246,7 @@
     "Apple Health" : "Apple Health",
     "Renpho" : "Renpho",
     "Import a file" : "Datei importieren",
-    "For what cannot be fetched from a manufacturer. Two kinds of files are read: the export of the Apple Health app (export.zip) and the CSV file of the Renpho app." : "Für alles, was sich nicht bei einem Hersteller abrufen lässt. Zwei Arten von Dateien werden gelesen: der Export der App Apple Health (export.zip) und die CSV-Datei der Renpho-App.",
+    "For what cannot be fetched from a manufacturer. Three kinds of files are read: the export of the Apple Health app (export.zip), the CSV file of the Renpho app and the database of the Gadgetbridge app." : "Für alles, was sich nicht bei einem Hersteller abrufen lässt. Drei Arten von Dateien werden gelesen: der Export der App Apple Health (export.zip), die CSV-Datei der Renpho-App und die Datenbank der App Gadgetbridge.",
     "The file is read on your server, then erased. Only the measures are kept." : "Die Datei wird auf deinem Server gelesen und danach gelöscht. Nur die Messwerte bleiben erhalten.",
     "File to import" : "Zu importierende Datei",
     "Apple Health: leave out what Withings and Garmin wrote into it (already read at the source)" : "Apple Health: auslassen, was Withings und Garmin dort eingetragen haben (bereits an der Quelle gelesen)",
@@ -259,7 +259,7 @@
     "The file is received. It is being read in the background, which can take several minutes. You can leave this page." : "Die Datei ist angekommen. Sie wird im Hintergrund gelesen, was mehrere Minuten dauern kann. Du kannst diese Seite verlassen.",
     "Last import: %1$s, %2$s. Measures added or corrected: %3$s. Workouts: %4$s." : "Letzter Import: %1$s, %2$s. Hinzugefügte oder korrigierte Messwerte: %3$s. Trainingseinheiten: %4$s.",
     "The file was damaged: only its beginning was read." : "Die Datei war beschädigt: Nur ihr Anfang wurde gelesen.",
-    "This file is neither an export of Apple Health nor a CSV file of Renpho." : "Diese Datei ist weder ein Export von Apple Health noch eine CSV-Datei von Renpho.",
+    "This file is not an export of Apple Health, a CSV file of Renpho or a database of Gadgetbridge." : "Diese Datei ist weder ein Export von Apple Health noch eine CSV-Datei von Renpho noch eine Datenbank von Gadgetbridge.",
     "The file could not be read. Make the export again, then send it again." : "Die Datei konnte nicht gelesen werden. Erstelle den Export neu und sende ihn erneut.",
     "The file is too large." : "Die Datei ist zu groß.",
     "No measure that can be used was found in this file." : "In dieser Datei wurden keine verwertbaren Messwerte gefunden.",
@@ -303,6 +303,19 @@
     "Light" : "Leicht",
     "Medium" : "Mittel",
     "Strong" : "Stark",
-    "underlying trend" : "langfristiger Trend"
+    "underlying trend" : "langfristiger Trend",
+    "Gadgetbridge" : "Gadgetbridge",
+    "This server cannot open this kind of file: the SQLite module of PHP is missing. Ask your administrator." : "Dieser Server kann diese Art von Datei nicht öffnen: Das SQLite-Modul von PHP fehlt. Wende dich an deine Administration.",
+    "No Gadgetbridge file was found at this place." : "An diesem Ort wurde keine Gadgetbridge-Datei gefunden.",
+    "Follow a Gadgetbridge file" : "Einer Gadgetbridge-Datei folgen",
+    "Gadgetbridge is a free app for Android that reads watches and bands without the service of their maker. In its settings, turn on the automatic export of its database, into a folder that your phone sends to your Nextcloud files. Then give here the place of that file, or of its folder." : "Gadgetbridge ist eine freie App für Android, die Uhren und Armbänder ohne den Dienst ihres Herstellers ausliest. Schalte in ihren Einstellungen den automatischen Export ihrer Datenbank ein, in einen Ordner, den dein Telefon in deine Nextcloud-Dateien überträgt. Gib dann hier den Ort dieser Datei oder ihres Ordners an.",
+    "The file is read again each time it changes: the first time for the whole history, then for what is new. It stays in your files and nothing is written into it. Only the measures and the workouts are copied." : "Die Datei wird bei jeder Änderung erneut gelesen: beim ersten Mal für den gesamten Verlauf, danach für das Neue. Sie bleibt in deinen Dateien und es wird nichts hineingeschrieben. Nur die Messwerte und die Trainingseinheiten werden kopiert.",
+    "This file is not a database of Gadgetbridge." : "Diese Datei ist keine Datenbank von Gadgetbridge.",
+    "The file could not be read. It will be tried again when it changes." : "Die Datei konnte nicht gelesen werden. Sobald sie sich ändert, wird es erneut versucht.",
+    "Place in your files" : "Ort in deinen Dateien",
+    "Read now" : "Jetzt lesen",
+    "Stop following" : "Nicht mehr folgen",
+    "The file will be read within a few minutes. Reload this page to see the result." : "Die Datei wird in wenigen Minuten gelesen. Lade diese Seite neu, um das Ergebnis zu sehen.",
+    "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s." : "Letztes Lesen: %1$s. Hinzugefügte oder korrigierte Messwerte: %2$s. Trainingseinheiten: %3$s."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

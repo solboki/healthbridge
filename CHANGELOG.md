@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0
+
+- Gadgetbridge: the database that the Gadgetbridge app exports (Android, and SailfishOS with Android support) is read. Give the place of the file, or of its folder, in your Nextcloud files: once an hour, the file is read again if it changed. The first reading brings the whole history, the next ones what is new. The file can also be sent once through "Import a file".
+- Read for every brand: heart rate of the day, resting heart rate, stress, blood oxygen, energy reserve, breathing rate, heart rate variability of the night, sleep score, weight, blood pressure, workouts with their figures. Read for Garmin watches only: steps, distance and active calories of the day, nights cut into stages, naps.
+- The file is opened read-only, with fixed queries, and nothing is written next to it. The log names the tables left out and their number of lines, never a value or a device.
+- Needs the SQLite module of PHP (`pdo_sqlite`); the page says so when it is missing.
+
 ## 0.12.1
 
 - Ready for the Nextcloud app store: the description says what leaves the server and which connections are unofficial, the licence is written the current way (`AGPL-3.0-or-later`), and the addresses of the repository and of the bug tracker are the real ones.

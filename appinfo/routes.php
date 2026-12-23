@@ -29,6 +29,10 @@ return [
 		['name' => 'import#status', 'url' => '/imports/status', 'verb' => 'GET'],
 		['name' => 'import#delete', 'url' => '/imports/{source}', 'verb' => 'DELETE'],
 
+		// The Gadgetbridge file to follow in the files of the user.
+		['name' => 'gadgetbridge#save', 'url' => '/gadgetbridge', 'verb' => 'PUT'],
+		['name' => 'gadgetbridge#check', 'url' => '/gadgetbridge/check', 'verb' => 'POST'],
+
 		// Door for assistants (Model Context Protocol), with an app password.
 		['name' => 'mcp#message', 'url' => '/mcp', 'verb' => 'POST'],
 		['name' => 'mcp#unsupported', 'url' => '/mcp', 'verb' => 'GET'],

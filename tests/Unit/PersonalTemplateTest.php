@@ -28,6 +28,9 @@ class PersonalTemplateTest extends TestCase {
 	private ?\OCA\HealthBridge\Provider\Renpho\RenphoProvider $renpho = null;
 	/** @var array<string, mixed> */
 	private array $importStatus = ['status' => 'none'];
+	private string $gadgetbridgePath = '';
+	/** @var array<string, mixed> */
+	private array $gadgetbridgeState = ['status' => 'none'];
 	private string $html = '';
 
 	private function render(string $scopes, bool $garminConfigured = false, ?string $garminStatus = null, ?string $renphoStatus = null): string {
@@ -81,10 +84,13 @@ class PersonalTemplateTest extends TestCase {
 		$urls->method('getAbsoluteURL')->willReturn('https://cloud.example/api');
 
 		$measures->method('countByProvider')->willReturn(['withings' => 40, 'apple_health' => 1234, 'renpho' => $renphoStatus === null ? 0 : 77]);
+		$gadgetbridge = $this->createMock(\OCA\HealthBridge\Service\GadgetbridgeWatcher::class);
+		$gadgetbridge->method('path')->willReturn($this->gadgetbridgePath);
+		$gadgetbridge->method('state')->willReturn($this->gadgetbridgeState);
 		$imports = $this->createMock(ImportService::class);
 		$imports->method('status')->willReturn($this->importStatus);
 
-		$_ = (new Personal('alice', new ProviderRegistry($provider, $garmin, $this->renpho ?? new \OCA\HealthBridge\Provider\Renpho\RenphoProvider($this->createMock(\OCP\Http\Client\IClientService::class), $this->createMock(\Psr\Log\LoggerInterface::class))), $connections, $measures, $urls, $imports))->parameters();
+		$_ = (new Personal('alice', new ProviderRegistry($provider, $garmin, $this->renpho ?? new \OCA\HealthBridge\Provider\Renpho\RenphoProvider($this->createMock(\OCP\Http\Client\IClientService::class), $this->createMock(\Psr\Log\LoggerInterface::class))), $connections, $measures, $urls, $imports, $gadgetbridge))->parameters();
 
 		$french = json_decode((string)file_get_contents(__DIR__ . '/../../l10n/fr.json'), true)['translations'];
 		$l = $this->createMock(IL10N::class);
@@ -171,7 +177,7 @@ class PersonalTemplateTest extends TestCase {
 		$status = json_decode(html_entity_decode($match[1], ENT_QUOTES), true);
 		self::assertSame(['status' => 'done', 'source' => 'apple_health', 'added' => 12, 'workouts' => 3, 'partial' => false, 'time' => 1795600000], $status);
 		self::assertSame(1, preg_match('/data-sources="([^"]*)"/', $this->html, $match));
-		self::assertSame(['apple_health' => 'Apple Santé', 'renpho' => 'Renpho'], json_decode(html_entity_decode($match[1], ENT_QUOTES), true));
+		self::assertSame(['apple_health' => 'Apple Santé', 'renpho' => 'Renpho', 'gadgetbridge' => 'Gadgetbridge'], json_decode(html_entity_decode($match[1], ENT_QUOTES), true));
 		self::assertStringContainsString('data-import-done="Dernier import : {source}, {date}. Mesures ajoutées ou corrigées : {added}. Séances de sport : {workouts}."', $this->html);
 		self::assertStringContainsString('data-import-sending="Envoi du fichier : {percent} %"', $this->html);
 		// The address for assistants, with what plugging one in means.
@@ -179,6 +185,31 @@ class PersonalTemplateTest extends TestCase {
 		self::assertStringContainsString('Il peut tout lire et ne peut rien modifier.', $this->html);
 		self::assertStringContainsString('data-import-error-unknown_format=', $this->html);
 		self::assertStringContainsString('Supprimer les mesures importées de Apple Santé ?', html_entity_decode($this->html, ENT_QUOTES));
+	}
+
+	public function testAGadgetbridgeFileCanBeFollowedAndItsLastReadingIsShown(): void {
+		$text = $this->render('user.metrics,user.activity');
+		self::assertStringContainsString('Suivre un fichier Gadgetbridge', $text);
+		self::assertStringNotContainsString('Lire maintenant', $text);
+		self::assertStringNotContainsString('Dernière lecture', $text);
+
+		$this->gadgetbridgePath = 'Téléphone/Gadgetbridge "copie".db';
+		$this->gadgetbridgeState = ['status' => 'done', 'time' => 1795600000, 'added' => 310, 'workouts' => 4, 'partial' => false, 'fileTime' => 1, 'fileSize' => 2];
+		$text = $this->render('user.metrics,user.activity');
+		self::assertStringContainsString('value="Téléphone/Gadgetbridge &quot;copie&quot;.db"', $this->html);
+		self::assertStringContainsString('Lire maintenant', $text);
+		self::assertStringContainsString('Ne plus suivre', $text);
+		if (\OCA\HealthBridge\Import\GadgetbridgeReader::available()) {
+			self::assertStringContainsString('Dernière lecture : 25/11/2026. Mesures ajoutées ou corrigées : 310. Séances de sport : 4.', $text);
+		} else {
+			self::assertStringContainsString('le module SQLite de PHP est absent', $text);
+		}
+
+		$this->gadgetbridgeState = ['status' => 'failed', 'error' => 'missing', 'time' => 1795600000];
+		$text = $this->render('user.metrics,user.activity');
+		if (\OCA\HealthBridge\Import\GadgetbridgeReader::available()) {
+			self::assertStringContainsString("Aucun fichier Gadgetbridge n'a été trouvé à cet emplacement.", html_entity_decode($text, ENT_QUOTES));
+		}
 	}
 
 	public function testRenphoSaysThatThePasswordIsKeptAndThatTheAppIsSignedOut(): void {

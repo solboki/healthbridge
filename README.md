@@ -2,7 +2,7 @@
 
 Health Bridge est une application Nextcloud. Elle rapatrie chez vous les mesures de vos appareils de santé connectés, puis vous laisse les brancher sur les outils de votre choix.
 
-Health Bridge est une application jeune. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, stress, réserve d'énergie, variabilité cardiaque, forme, séances de sport, pesées). Elle sait aussi importer un fichier : l'export de l'app Santé d'Apple et le fichier CSV de l'app Renpho. Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
+Health Bridge est une application jeune. Elle gère Withings (mesures ponctuelles, activité quotidienne, sommeil) et, de façon facultative et non officielle, Garmin (activité quotidienne, sommeil, stress, réserve d'énergie, variabilité cardiaque, forme, séances de sport, pesées). Elle sait aussi importer un fichier : l'export de l'app Santé d'Apple, le fichier CSV de l'app Renpho et la base de données de l'app Gadgetbridge, qu'elle peut suivre automatiquement. Elle est vérifiée par des tests automatiques et tourne sur une instance Nextcloud 35 réelle, celle de son auteur. Faites vos propres essais avant de lui confier des données auxquelles vous tenez.
 
 ## Le principe
 
@@ -69,7 +69,35 @@ Ce qu'il faut savoir sur Apple Santé :
 - Par défaut, ce que Withings et Garmin ont écrit dans Apple Santé est ignoré, puisque Health Bridge le lit déjà à la source. Une case permet de le garder.
 - Le tracé GPS des séances, les électrocardiogrammes et les documents médicaux ne sont pas repris.
 
-Les mesures importées portent la source `apple_health` ou `renpho`. Elles se suppriment source par source, au même endroit.
+Les mesures importées portent la source `apple_health`, `renpho` ou `gadgetbridge`. Elles se suppriment source par source, au même endroit.
+
+## Gadgetbridge (montres lues sans le service du fabricant)
+
+[Gadgetbridge](https://gadgetbridge.org) est une app libre pour Android. Elle lit de nombreuses montres et bracelets (Garmin, Amazfit, Xiaomi, etc.) directement par Bluetooth, sans passer par le service du fabricant. Elle tourne aussi sur SailfishOS quand la prise en charge des apps Android y est installée.
+
+Gadgetbridge n'accepte pas de greffon et n'envoie rien par Internet. En revanche, elle sait exporter sa base de données dans un fichier, à intervalle régulier. Health Bridge lit ce fichier. Il n'y a donc rien à installer de plus sur le téléphone, et aucun intermédiaire.
+
+Mise en place :
+
+1. Sur le téléphone, dans les paramètres de Gadgetbridge, cherchez la rubrique d'export automatique de la base de données (« Auto export » en anglais). Activez-la, choisissez un intervalle (par exemple 6 heures) et un emplacement pour le fichier `Gadgetbridge.db`.
+2. Faites arriver ce fichier dans vos fichiers Nextcloud. Deux façons : choisir directement un dossier Nextcloud comme emplacement (l'app Nextcloud du téléphone le propose dans le sélecteur de fichiers), ou exporter dans un dossier du téléphone que l'app Nextcloud envoie automatiquement. Ces deux façons dépendent du téléphone et n'ont pas été essayées par l'auteur : vérifiez que la date du fichier change bien dans Nextcloud après un export.
+3. Dans Nextcloud, Paramètres personnels, « Données de santé », rubrique « Suivre un fichier Gadgetbridge » : indiquez l'emplacement du fichier (par exemple `Gadgetbridge/Gadgetbridge.db`) ou de son dossier. Dans un dossier, le fichier `.db` le plus récent est pris.
+
+Ensuite, une fois par heure, Health Bridge regarde si le fichier a changé. Si oui, il le relit en entier : la première lecture apporte tout l'historique, les suivantes ce qui est nouveau. Rien n'est enregistré deux fois. Pour un import unique, le fichier peut aussi être envoyé par « Importer un fichier ».
+
+Ce qui est lu :
+
+- Pour toutes les marques : fréquence cardiaque de la journée (moyenne, minimum, maximum), fréquence cardiaque au repos, stress, oxygène du sang, réserve d'énergie, fréquence respiratoire, variabilité cardiaque de la nuit, score de sommeil, poids, tension, séances de sport (durée, distance, calories, dénivelé, fréquence cardiaque, charge).
+- Pour les montres Garmin seulement : pas, distance et calories actives de la journée, nuits de sommeil découpées en phases, siestes. Chaque marque compte ces données à sa façon, et seule celle de Garmin est écrite ici.
+
+Ce qu'il faut savoir :
+
+- **Le serveur doit avoir le module SQLite de PHP** (`pdo_sqlite`). Sans lui, la page le dit.
+- Les journées suivent le fuseau horaire de votre compte Nextcloud. Une montre Garmin compte les pas depuis minuit à son heure : en voyage, le total d'une journée peut être faux.
+- Si vous reliez aussi Garmin par la passerelle, les mêmes journées existent deux fois, sous deux sources (`garmin` et `gadgetbridge`). Le choix des sources, en haut de la page des graphiques, permet de n'en montrer qu'une.
+- Le fichier contient aussi ce que Gadgetbridge garde d'autre (noms et adresses de vos appareils, par exemple). Il reste dans vos fichiers. Health Bridge n'y écrit rien et ne copie que les mesures et les séances.
+- Le journal du serveur cite les noms des tables laissées de côté, avec leur nombre de lignes, jamais une valeur ni un nom d'appareil.
+- Cette lecture a été écrite d'après le code source de Gadgetbridge et vérifiée par des tests sur des bases fabriquées. Elle n'a pas encore été confrontée à beaucoup de bases réelles : comparez quelques journées avec ce qu'affiche Gadgetbridge.
 
 ## Voir ses données
 

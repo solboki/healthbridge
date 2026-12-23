@@ -8,6 +8,7 @@ use DateTimeZone;
 use OCA\HealthBridge\AppInfo\Application;
 use OCA\HealthBridge\BackgroundJob\ImportJob;
 use OCA\HealthBridge\Import\AppleHealthReader;
+use OCA\HealthBridge\Import\GadgetbridgeReader;
 use OCA\HealthBridge\Import\ImportException;
 use OCA\HealthBridge\Import\ParsedFile;
 use OCA\HealthBridge\Import\RenphoCsvReader;
@@ -203,6 +204,9 @@ class ImportService {
 		if (AppleHealthReader::recognizes($head)) {
 			return (new AppleHealthReader())->read($path, $skipConnected);
 		}
+		if (GadgetbridgeReader::recognizes($head)) {
+			return (new GadgetbridgeReader())->read($path, $this->timeZone($userId));
+		}
 		if (RenphoCsvReader::recognizes($head)) {
 			return (new RenphoCsvReader())->read($path, $this->timeZone($userId));
 		}
@@ -210,7 +214,7 @@ class ImportService {
 	}
 
 	/** Time zone the user chose in Nextcloud, for files that give local times. */
-	private function timeZone(string $userId): DateTimeZone {
+	public function timeZone(string $userId): DateTimeZone {
 		try {
 			return new DateTimeZone($this->userConfig->getValueString($userId, 'core', 'timezone', 'UTC'));
 		} catch (Throwable) {

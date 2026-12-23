@@ -12,6 +12,8 @@ use OCA\HealthBridge\Provider\ICredentialProvider;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Controller\ImportController;
 use OCA\HealthBridge\Model\ImportSource;
+use OCA\HealthBridge\Import\GadgetbridgeReader;
+use OCA\HealthBridge\Service\GadgetbridgeWatcher;
 use OCA\HealthBridge\Service\ImportService;
 use OCA\HealthBridge\Service\SyncService;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -27,6 +29,7 @@ class Personal implements ISettings {
 		private MeasureMapper $measures,
 		private IURLGenerator $urlGenerator,
 		private ImportService $imports,
+		private GadgetbridgeWatcher $gadgetbridge,
 	) {
 	}
 
@@ -113,6 +116,13 @@ class Personal implements ISettings {
 				'statusUrl' => $this->urlGenerator->linkToRoute('healthbridge.import.status'),
 				'status' => ImportController::publicStatus($this->imports->status($userId)),
 				'sources' => ImportSource::NAMES,
+			],
+			'gadgetbridge' => [
+				'path' => $this->gadgetbridge->path($userId),
+				'state' => array_intersect_key($this->gadgetbridge->state($userId), array_flip(['status', 'time', 'added', 'workouts', 'partial', 'error'])),
+				'available' => GadgetbridgeReader::available(),
+				'saveUrl' => $this->urlGenerator->linkToRoute('healthbridge.gadgetbridge.save'),
+				'checkUrl' => $this->urlGenerator->linkToRoute('healthbridge.gadgetbridge.check'),
 			],
 			'summary' => $summary,
 			'purgeUrl' => $this->urlGenerator->linkToRoute('healthbridge.connection.purge'),

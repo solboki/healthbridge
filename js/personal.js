@@ -210,6 +210,32 @@ document.addEventListener('DOMContentLoaded', () => {
 		render(parse(form.dataset.status, { status: 'none' }))
 	}
 
+	// The Gadgetbridge file to follow in the files of the user.
+	const gadgetbridge = root.querySelector('.healthbridge-gadgetbridge')
+	if (gadgetbridge) {
+		const save = (button, path) => {
+			button.disabled = true
+			hb.request('PUT', gadgetbridge.dataset.saveUrl, { path })
+				.then(() => window.location.assign(window.location.pathname))
+				.catch((error) => {
+					button.disabled = false
+					hb.show(root, error.message === 'HTTP 404' ? text.gadgetbridgeMissing : text.failed)
+				})
+		}
+		gadgetbridge.addEventListener('submit', (event) => {
+			event.preventDefault()
+			save(gadgetbridge.querySelector('button[type="submit"]'), gadgetbridge.elements.path.value)
+		})
+		const check = gadgetbridge.querySelector('.healthbridge-gadgetbridge-check')
+		if (check) {
+			check.addEventListener('click', () => run(check, hb.request('POST', gadgetbridge.dataset.checkUrl)))
+		}
+		const stop = gadgetbridge.querySelector('.healthbridge-gadgetbridge-stop')
+		if (stop) {
+			stop.addEventListener('click', () => save(stop, ''))
+		}
+	}
+
 	root.querySelectorAll('.healthbridge-import-delete').forEach((button) => {
 		button.addEventListener('click', () => {
 			if (!window.confirm(button.dataset.confirm)) {
