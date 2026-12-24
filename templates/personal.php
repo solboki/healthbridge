@@ -156,7 +156,11 @@
 		<?php if (!$gb['available']): ?>
 			<p class="healthbridge-import-state" role="status"><?php p($gbErrors['no_sqlite']); ?></p>
 		<?php elseif ($gb['state']['status'] === 'waiting'): ?>
-			<p class="healthbridge-import-state" role="status"><?php p($l->t('The file will be read within a few minutes. Reload this page to see the result.')); ?></p>
+			<p class="healthbridge-import-state" role="status"><?php p($l->t('The file will be read within a few minutes. Reload this page to see the result.')); ?>
+				<?php if (($gb['state']['time'] ?? 0) > 0): ?>
+					<?php p($l->t('Asked at %s.', [$l->l('time', $gb['state']['time'])])); ?>
+				<?php endif; ?>
+			</p>
 		<?php elseif ($gb['state']['status'] === 'done'): ?>
 			<p class="healthbridge-import-state" role="status">
 				<?php p($l->t('Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s.', [$l->l('datetime', $gb['state']['time'] ?? 0), (string)($gb['state']['added'] ?? 0), (string)($gb['state']['workouts'] ?? 0)])); ?>
@@ -179,6 +183,45 @@
 			</button>
 		</div>
 	<?php endforeach; ?>
+
+	<?php
+	$links = $_['links'];
+	$nameOf = static fn (array $source): string => $source['translate'] ? $l->t($source['name']) : $source['name'];
+	?>
+	<?php if (count($links['sources']) > 1 || count($links['linked']) > 0): ?>
+		<h3><?php p($l->t('Show two sources as one')); ?></h3>
+		<p class="settings-hint">
+			<?php p($l->t('When one source takes over from another, for example a new app for the same watch, both can be drawn as one line on the charts.')); ?>
+			<?php p($l->t('On a day that both measured, the first source is kept. Nothing changes in what is stored, nor in the exports.')); ?>
+		</p>
+		<?php foreach ($links['linked'] as $link): ?>
+			<div class="healthbridge-provider">
+				<strong><?php p(implode(' + ', array_map($nameOf, $link['sources']))); ?></strong>
+				<span class="healthbridge-state"><?php p($l->t('Shown as one line.')); ?></span>
+				<button class="healthbridge-link-delete" data-url="<?php p($link['deleteUrl']); ?>"><?php p($l->t('Separate')); ?></button>
+			</div>
+		<?php endforeach; ?>
+		<?php if (count($links['sources']) > 1): ?>
+			<form class="healthbridge-import healthbridge-link" novalidate data-save-url="<?php p($links['saveUrl']); ?>">
+				<p>
+					<label for="hb-link-first"><?php p($l->t('First source')); ?></label>
+					<select id="hb-link-first" name="first">
+						<?php foreach ($links['sources'] as $source): ?>
+							<option value="<?php p($source['id']); ?>"><?php p($nameOf($source)); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<label for="hb-link-second"><?php p($l->t('Source that takes over')); ?></label>
+					<select id="hb-link-second" name="second">
+						<?php foreach (array_reverse($links['sources']) as $source): ?>
+							<option value="<?php p($source['id']); ?>"><?php p($nameOf($source)); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</p>
+				<button type="submit" class="primary"><?php p($l->t('Show as one')); ?></button>
+				<p class="healthbridge-import-state healthbridge-link-note" role="alert" hidden><?php p($l->t('Choose two different sources.')); ?></p>
+			</form>
+		<?php endif; ?>
+	<?php endif; ?>
 
 	<h3><?php p($l->t('Stored measures')); ?></h3>
 	<?php if (count($_['summary']) === 0): ?>

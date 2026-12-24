@@ -28,6 +28,8 @@ class PersonalTemplateTest extends TestCase {
 	private ?\OCA\HealthBridge\Provider\Renpho\RenphoProvider $renpho = null;
 	/** @var array<string, mixed> */
 	private array $importStatus = ['status' => 'none'];
+	/** @var list<list<string>> sources the user linked */
+	private array $linked = [];
 	private string $gadgetbridgePath = '';
 	/** @var array<string, mixed> */
 	private array $gadgetbridgeState = ['status' => 'none'];
@@ -87,10 +89,12 @@ class PersonalTemplateTest extends TestCase {
 		$gadgetbridge = $this->createMock(\OCA\HealthBridge\Service\GadgetbridgeWatcher::class);
 		$gadgetbridge->method('path')->willReturn($this->gadgetbridgePath);
 		$gadgetbridge->method('state')->willReturn($this->gadgetbridgeState);
+		$links = $this->createMock(\OCA\HealthBridge\Service\SourceLinks::class);
+		$links->method('groups')->willReturn($this->linked);
 		$imports = $this->createMock(ImportService::class);
 		$imports->method('status')->willReturn($this->importStatus);
 
-		$_ = (new Personal('alice', new ProviderRegistry($provider, $garmin, $this->renpho ?? new \OCA\HealthBridge\Provider\Renpho\RenphoProvider($this->createMock(\OCP\Http\Client\IClientService::class), $this->createMock(\Psr\Log\LoggerInterface::class))), $connections, $measures, $urls, $imports, $gadgetbridge))->parameters();
+		$_ = (new Personal('alice', new ProviderRegistry($provider, $garmin, $this->renpho ?? new \OCA\HealthBridge\Provider\Renpho\RenphoProvider($this->createMock(\OCP\Http\Client\IClientService::class), $this->createMock(\Psr\Log\LoggerInterface::class))), $connections, $measures, $urls, $imports, $gadgetbridge, $links))->parameters();
 
 		$french = json_decode((string)file_get_contents(__DIR__ . '/../../l10n/fr.json'), true)['translations'];
 		$l = $this->createMock(IL10N::class);
@@ -185,6 +189,20 @@ class PersonalTemplateTest extends TestCase {
 		self::assertStringContainsString('Il peut tout lire et ne peut rien modifier.', $this->html);
 		self::assertStringContainsString('data-import-error-unknown_format=', $this->html);
 		self::assertStringContainsString('Supprimer les mesures importées de Apple Santé ?', html_entity_decode($this->html, ENT_QUOTES));
+	}
+
+	public function testTwoSourcesCanBeShownAsOneAndSeparatedAgain(): void {
+		$text = $this->render('user.metrics,user.activity');
+		self::assertStringContainsString('Afficher deux sources comme une seule', $text);
+		self::assertStringContainsString('<option value="apple_health">Apple Santé</option>', $this->html);
+		self::assertStringContainsString('<option value="withings">Withings</option>', $this->html);
+		// A source without any measure is not offered.
+		self::assertStringNotContainsString('<option value="renpho">', $this->html);
+		self::assertStringNotContainsString('Séparer', $text);
+
+		$this->linked = [['withings', 'apple_health']];
+		$text = $this->render('user.metrics,user.activity');
+		self::assertStringContainsString('Withings + Apple Santé Affichées sur une seule ligne. Séparer', $text);
 	}
 
 	public function testAGadgetbridgeFileCanBeFollowedAndItsLastReadingIsShown(): void {

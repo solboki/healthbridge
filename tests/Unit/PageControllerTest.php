@@ -28,6 +28,9 @@ class PageControllerTest extends TestCase {
 	/** 27 November 2026, 17:00 UTC. */
 	private const NOW = 1795798800;
 
+	/** @var list<list<string>> sources the user linked */
+	private array $linked = [];
+
 	private MeasureMapper&MockObject $measures;
 	private WorkoutReader&MockObject $workouts;
 	private IL10N&MockObject $l10n;
@@ -46,6 +49,16 @@ class PageControllerTest extends TestCase {
 		$zone = $this->createMock(IDateTimeZone::class);
 		$zone->method('getTimeZone')->willReturn(new DateTimeZone('Europe/Paris'));
 
+		$links = $this->createMock(\OCA\HealthBridge\Service\SourceLinks::class);
+		$links->method('groups')->willReturn($this->linked);
+		$map = [];
+		foreach ($this->linked as $group) {
+			foreach ($group as $rank => $id) {
+				$map[$id] = [$group[0], $rank];
+			}
+		}
+		$links->method('map')->willReturn($map);
+
 		$french = json_decode((string)file_get_contents(__DIR__ . '/../../l10n/fr.json'), true)['translations'];
 		$this->l10n = $this->createMock(IL10N::class);
 		// Like Nextcloud: placeholders are filled, so a stray "%" would fail here too.
@@ -55,7 +68,7 @@ class PageControllerTest extends TestCase {
 
 		return new PageController(
 			$this->createMock(IRequest::class), $userId, $this->measures, $this->workouts, new ProviderRegistry($withings, $garmin, $this->renpho ?? new \OCA\HealthBridge\Provider\Renpho\RenphoProvider($this->createMock(\OCP\Http\Client\IClientService::class), $this->createMock(\Psr\Log\LoggerInterface::class))),
-			$time, $zone, $this->l10n, $this->createMock(IURLGenerator::class),
+			$time, $zone, $this->l10n, $this->createMock(IURLGenerator::class), $links,
 		);
 	}
 
@@ -238,5 +251,35 @@ class PageControllerTest extends TestCase {
 		// A sport that is not listed reads as its code; nothing is lost.
 		self::assertSame('Underwater hockey', $workouts[1]['sport']);
 		self::assertSame('', $workouts[1]['name']);
+	}
+
+	public function testLinkedSourcesShareOneLineOneNameAndOneWorkout(): void {
+		$this->linked = [['garmin', 'gadgetbridge']];
+		$controller = $this->controller();
+		$this->measures->method('findForUser')->willReturn([
+			$this->measure('steps', 'garmin', 8000.0, self::NOW - 3 * 86400),
+			$this->measure('steps', 'gadgetbridge', 7000.0, self::NOW - 86400),
+			$this->measure('steps', 'withings', 6000.0, self::NOW - 86400),
+		]);
+		$workout = static fn (string $provider, int $at): array => [
+			'id' => 'w' . $at, 'provider' => $provider, 'sport' => 'running', 'name' => null, 'started_at' => $at, 'measures' => [],
+		];
+		$this->workouts->method('list')->willReturn([
+			$workout('gadgetbridge', self::NOW - 3600),
+			$workout('gadgetbridge', self::NOW - 86400 + 40), // the same run, seen by both
+			$workout('garmin', self::NOW - 86400),
+			$workout('withings', self::NOW - 86400),
+		]);
+
+		$data = $controller->series(30)->getData();
+
+		self::assertSame([['id' => 'garmin', 'name' => 'Garmin + Gadgetbridge'], ['id' => 'withings', 'name' => 'Withings']], $data['sources']);
+		$steps = $data['sections'][0]['charts'][0];
+		self::assertSame('steps', $steps['id']);
+		self::assertSame(['Garmin + Gadgetbridge', 'Withings'], array_column($steps['series'], 'name'));
+		self::assertCount(2, $steps['series'][0]['points']);
+		self::assertSame(['garmin', 'garmin', 'withings'], array_column($data['workouts'], 'provider'));
+		self::assertSame([self::NOW - 3600, self::NOW - 86400, self::NOW - 86400], array_column($data['workouts'], 'time'));
+		self::assertSame('Garmin + Gadgetbridge', $data['workouts'][0]['source']);
 	}
 }

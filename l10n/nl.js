@@ -320,6 +320,16 @@ OC.L10N.register(
     "The file will be read within a few minutes. Reload this page to see the result.": "Het bestand wordt binnen enkele minuten gelezen. Herlaad deze pagina om het resultaat te zien.",
     "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s.": "Laatst gelezen: %1$s. Toegevoegde of gecorrigeerde metingen: %2$s. Trainingen: %3$s.",
     "Gadgetbridge file, or its folder": "Gadgetbridge-bestand of de map ervan",
-    "Choose in my files": "Kiezen in mijn bestanden"
+    "Choose in my files": "Kiezen in mijn bestanden",
+    "Show two sources as one": "Twee bronnen als één tonen",
+    "When one source takes over from another, for example a new app for the same watch, both can be drawn as one line on the charts.": "Wanneer een bron het van een andere overneemt, bijvoorbeeld een nieuwe app voor hetzelfde horloge, kunnen beide als één lijn in de grafieken worden getekend.",
+    "On a day that both measured, the first source is kept. Nothing changes in what is stored, nor in the exports.": "Op een dag waarop beide hebben gemeten, wordt de eerste bron behouden. Er verandert niets aan wat is opgeslagen, noch aan de exports.",
+    "Shown as one line.": "Als één lijn getoond.",
+    "Separate": "Scheiden",
+    "First source": "Eerste bron",
+    "Source that takes over": "Bron die het overneemt",
+    "Show as one": "Als één tonen",
+    "Choose two different sources.": "Kies twee verschillende bronnen.",
+    "Asked at %s.": "Aangevraagd om %s."
 },
 "nplurals=2; plural=(n != 1);");

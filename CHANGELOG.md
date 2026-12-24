@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+
+- Two sources can be shown as one on the charts page, for when one takes over from another (for example Gadgetbridge after Garmin for the same watch). In the personal settings, "Show two sources as one": choose the first source and the one that takes over. They share one line, one name and one button. On a day that both measured, the first source is kept, so that nothing is counted twice; a workout seen by both is listed once. Only the page changes: what is stored, the exports, the API and the door for assistants still tell the sources apart.
+- Gadgetbridge: the file is looked at every quarter of an hour instead of once an hour. While a reading waits, the page says when it was asked, so that "Read now" visibly does something.
+
 ## 0.13.1
 
 - Gadgetbridge: the file or its folder can be chosen with the file picker of Nextcloud ("Choose in my files") instead of typing its place. A place that holds nothing is now said next to the field, where it can be seen.

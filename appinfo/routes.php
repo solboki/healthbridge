@@ -33,6 +33,10 @@ return [
 		['name' => 'gadgetbridge#save', 'url' => '/gadgetbridge', 'verb' => 'PUT'],
 		['name' => 'gadgetbridge#check', 'url' => '/gadgetbridge/check', 'verb' => 'POST'],
 
+		// Sources drawn as one line on the charts page.
+		['name' => 'source_link#save', 'url' => '/links', 'verb' => 'POST'],
+		['name' => 'source_link#delete', 'url' => '/links/{source}', 'verb' => 'DELETE'],
+
 		// Door for assistants (Model Context Protocol), with an app password.
 		['name' => 'mcp#message', 'url' => '/mcp', 'verb' => 'POST'],
 		['name' => 'mcp#unsupported', 'url' => '/mcp', 'verb' => 'GET'],

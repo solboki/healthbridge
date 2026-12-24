@@ -254,6 +254,24 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 	}
 
+	// Two sources drawn as one line on the charts page.
+	const link = root.querySelector('.healthbridge-link')
+	if (link) {
+		const note = link.querySelector('.healthbridge-link-note')
+		link.addEventListener('submit', (event) => {
+			event.preventDefault()
+			const first = link.elements.first.value
+			const second = link.elements.second.value
+			note.hidden = first !== second
+			if (first !== second) {
+				run(link.querySelector('button[type="submit"]'), hb.request('POST', link.dataset.saveUrl, { first, second }))
+			}
+		})
+	}
+	root.querySelectorAll('.healthbridge-link-delete').forEach((button) => {
+		button.addEventListener('click', () => run(button, hb.request('DELETE', button.dataset.url)))
+	})
+
 	root.querySelectorAll('.healthbridge-import-delete').forEach((button) => {
 		button.addEventListener('click', () => {
 			if (!window.confirm(button.dataset.confirm)) {

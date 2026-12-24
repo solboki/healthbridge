@@ -286,4 +286,39 @@ class SeriesBuilderTest extends TestCase {
 		self::assertSame(array_keys(MeasureType::SECTIONS), array_keys(MeasureType::SECTION_TITLES));
 		self::assertSame([], array_diff(MeasureType::TOTALS, array_keys(MeasureType::UNITS)));
 	}
+
+	public function testLinkedSourcesAreDrawnAsOneLineAndNeverCountADayTwice(): void {
+		$links = ['garmin' => ['garmin', 0], 'gadgetbridge' => ['garmin', 1]];
+		$builder = new SeriesBuilder($this->at('2026-11-01'), $this->at('2026-11-27 18:00'), $this->paris, SeriesBuilder::TREND_NONE, $links);
+		$builder->add(MeasureType::STEPS, 'garmin', 8000.0, $this->at('2026-11-20 12:00'));
+		$builder->add(MeasureType::STEPS, 'garmin', 9000.0, $this->at('2026-11-21 12:00'));
+		// The day of the change, both counted: the first source is kept.
+		$builder->add(MeasureType::STEPS, 'gadgetbridge', 4000.0, $this->at('2026-11-21 12:00'));
+		$builder->add(MeasureType::STEPS, 'gadgetbridge', 7000.0, $this->at('2026-11-22 12:00'));
+		$builder->add(MeasureType::STEPS, 'withings', 5000.0, $this->at('2026-11-22 12:00'));
+
+		$builder->add(MeasureType::RESTING_HEART_RATE, 'garmin', 52.0, $this->at('2026-11-21 08:00'));
+		$builder->add(MeasureType::RESTING_HEART_RATE, 'gadgetbridge', 60.0, $this->at('2026-11-21 09:00'));
+		$builder->add(MeasureType::RESTING_HEART_RATE, 'gadgetbridge', 54.0, $this->at('2026-11-23 08:00'));
+
+		// A measure that only the second source has still goes on the shared line.
+		$builder->add(MeasureType::WEIGHT, 'gadgetbridge', 72.0, $this->at('2026-11-23 07:00'));
+
+		$charts = $this->charts($builder);
+		self::assertSame(['garmin', 'withings'], array_column($charts[MeasureType::STEPS]['series'], 'provider'));
+		self::assertSame([8000.0, 9000.0, 7000.0], array_column($charts[MeasureType::STEPS]['series'][0]['points'], 1));
+		self::assertSame([$this->at('2026-11-22 12:00'), 7000.0], $charts[MeasureType::STEPS]['series'][0]['latest']);
+
+		self::assertSame(['garmin'], array_column($charts[MeasureType::RESTING_HEART_RATE]['series'], 'provider'));
+		self::assertSame([52.0, 54.0], array_column($charts[MeasureType::RESTING_HEART_RATE]['series'][0]['points'], 1));
+		self::assertSame(54.0, $charts[MeasureType::RESTING_HEART_RATE]['series'][0]['latest'][1]);
+
+		self::assertSame(['garmin'], array_column($charts[MeasureType::WEIGHT]['series'], 'provider'));
+
+		// Without the link, each source has its own line.
+		$apart = new SeriesBuilder($this->at('2026-11-01'), $this->at('2026-11-27 18:00'), $this->paris);
+		$apart->add(MeasureType::STEPS, 'garmin', 8000.0, $this->at('2026-11-20 12:00'));
+		$apart->add(MeasureType::STEPS, 'gadgetbridge', 7000.0, $this->at('2026-11-22 12:00'));
+		self::assertSame(['gadgetbridge', 'garmin'], array_column($this->charts($apart)[MeasureType::STEPS]['series'], 'provider'));
+	}
 }

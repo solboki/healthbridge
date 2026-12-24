@@ -9,7 +9,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 
 /**
- * Once an hour, looks whether the Gadgetbridge file of each user who
+ * Every quarter of an hour, looks whether the Gadgetbridge file of each user who
  * follows one has changed, and reads it if so.
  */
 class GadgetbridgeJob extends TimedJob {
@@ -18,7 +18,7 @@ class GadgetbridgeJob extends TimedJob {
 		private GadgetbridgeWatcher $watcher,
 	) {
 		parent::__construct($time);
-		$this->setInterval(3600);
+		$this->setInterval(900);
 	}
 
 	protected function run($argument): void {

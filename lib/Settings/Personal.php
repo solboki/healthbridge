@@ -15,6 +15,7 @@ use OCA\HealthBridge\Model\ImportSource;
 use OCA\HealthBridge\Import\GadgetbridgeReader;
 use OCA\HealthBridge\Service\GadgetbridgeWatcher;
 use OCA\HealthBridge\Service\ImportService;
+use OCA\HealthBridge\Service\SourceLinks;
 use OCA\HealthBridge\Service\SyncService;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IURLGenerator;
@@ -30,6 +31,7 @@ class Personal implements ISettings {
 		private IURLGenerator $urlGenerator,
 		private ImportService $imports,
 		private GadgetbridgeWatcher $gadgetbridge,
+		private SourceLinks $links,
 	) {
 	}
 
@@ -106,7 +108,33 @@ class Personal implements ISettings {
 			}
 		}
 
+		// Sources that hold something can be drawn as one line on the charts page.
+		$sourceName = function (string $id): array {
+			$provider = $this->registry->get($id);
+			// Only the name of a kind of file goes through the translator.
+			return ['id' => $id, 'name' => $provider?->getName() ?? (ImportSource::NAMES[$id] ?? $id), 'translate' => $provider === null && ImportSource::isKnown($id)];
+		};
+		$linkable = [];
+		foreach ($counts as $id => $count) {
+			if ($count > 0 && ($this->registry->get((string)$id) !== null || ImportSource::isKnown((string)$id))) {
+				$linkable[] = $sourceName((string)$id);
+			}
+		}
+		usort($linkable, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+		$linked = [];
+		foreach ($this->links->groups($userId) as $group) {
+			$linked[] = [
+				'sources' => array_map($sourceName, $group),
+				'deleteUrl' => $this->urlGenerator->linkToRoute('healthbridge.source_link.delete', ['source' => $group[0]]),
+			];
+		}
+
 		return [
+			'links' => [
+				'sources' => $linkable,
+				'linked' => $linked,
+				'saveUrl' => $this->urlGenerator->linkToRoute('healthbridge.source_link.save'),
+			],
 			'providers' => $providers,
 			'imported' => $imported,
 			'import' => [

@@ -320,6 +320,16 @@ OC.L10N.register(
     "The file will be read within a few minutes. Reload this page to see the result.": "El archivo se leerá en unos minutos. Recarga esta página para ver el resultado.",
     "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s.": "Última lectura: %1$s. Mediciones añadidas o corregidas: %2$s. Entrenamientos: %3$s.",
     "Gadgetbridge file, or its folder": "Archivo de Gadgetbridge o su carpeta",
-    "Choose in my files": "Elegir en mis archivos"
+    "Choose in my files": "Elegir en mis archivos",
+    "Show two sources as one": "Mostrar dos fuentes como una sola",
+    "When one source takes over from another, for example a new app for the same watch, both can be drawn as one line on the charts.": "Cuando una fuente toma el relevo de otra, por ejemplo una nueva aplicación para el mismo reloj, ambas pueden dibujarse como una sola línea en los gráficos.",
+    "On a day that both measured, the first source is kept. Nothing changes in what is stored, nor in the exports.": "Un día en que ambas midieron, se conserva la primera fuente. Nada cambia en lo que está guardado ni en las exportaciones.",
+    "Shown as one line.": "Mostradas como una sola línea.",
+    "Separate": "Separar",
+    "First source": "Primera fuente",
+    "Source that takes over": "Fuente que toma el relevo",
+    "Show as one": "Mostrar como una sola",
+    "Choose two different sources.": "Elija dos fuentes diferentes.",
+    "Asked at %s.": "Solicitada a las %s."
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

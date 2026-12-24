@@ -11,6 +11,7 @@ use OCA\HealthBridge\Model\MeasureType;
 use OCA\HealthBridge\Model\Sport;
 use OCA\HealthBridge\Provider\ProviderRegistry;
 use OCA\HealthBridge\Service\SeriesBuilder;
+use OCA\HealthBridge\Service\SourceLinks;
 use OCA\HealthBridge\Service\WorkoutReader;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -40,6 +41,12 @@ class PageController extends Controller {
 	/** The page lists the most recent workouts of the period, not all of them. */
 	private const WORKOUTS_SHOWN = 100;
 
+	/** Two linked sources that recorded the same workout start it at most this many seconds apart. */
+	private const SAME_WORKOUT = 300;
+
+	/** @var array<string, list<string>> line of linked sources => its sources, the main one first */
+	private array $linked = [];
+
 	/** Names of the two lines of the blood pressure chart. */
 	private const SHORT_NAMES = [
 		MeasureType::BP_SYSTOLIC => 'Systolic',
@@ -56,6 +63,7 @@ class PageController extends Controller {
 		private IDateTimeZone $timeZone,
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
+		private SourceLinks $links,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -99,7 +107,13 @@ class PageController extends Controller {
 			? $now - $days * 86400
 			: ($this->measures->oldest($userId) ?? $now - 30 * 86400);
 
-		$builder = new SeriesBuilder($from, $now, $zone, $trend);
+		// Sources the user linked are drawn as one; what is stored is left as it is.
+		$links = $this->links->map($userId);
+		$this->linked = [];
+		foreach ($this->links->groups($userId) as $group) {
+			$this->linked[$group[0]] = $group;
+		}
+		$builder = new SeriesBuilder($from, $now, $zone, $trend, $links);
 		for ($offset = 0; ; $offset += self::CHUNK) {
 			$rows = $this->measures->findForUser($userId, null, $from, $now, self::CHUNK, $offset);
 			foreach ($rows as $row) {
@@ -130,7 +144,7 @@ class PageController extends Controller {
 				'charts' => $charts,
 			];
 		}
-		$workouts = $this->workoutList($userId, $from, $now);
+		$workouts = $this->workoutList($userId, $from, $now, $links);
 		foreach ($workouts as $workout) {
 			$sources[$workout['provider']] = true;
 		}
@@ -153,11 +167,24 @@ class PageController extends Controller {
 	}
 
 	/**
+	 * @param array<string, array{0: string, 1: int}> $links
 	 * @return list<array<string, mixed>>
 	 */
-	private function workoutList(string $userId, int $from, int $to): array {
-		$list = [];
+	private function workoutList(string $userId, int $from, int $to, array $links = []): array {
+		$found = [];
 		foreach ($this->workouts->list($userId, $from, $to, self::WORKOUTS_SHOWN, 0, true) as $workout) {
+			[$line, $rank] = $links[$workout['provider']] ?? [$workout['provider'], 0];
+			$found[] = ['provider' => $line, 'rank' => $rank] + $workout;
+		}
+		$list = [];
+		foreach ($found as $workout) {
+			// A workout that two linked sources recorded is listed once, from the first of them.
+			foreach ($found as $other) {
+				if ($other['provider'] === $workout['provider'] && $other['rank'] < $workout['rank']
+					&& abs($other['started_at'] - $workout['started_at']) <= self::SAME_WORKOUT) {
+					continue 2;
+				}
+			}
 			$figure = static fn (string $type): ?float => $workout['measures'][$type]['value'] ?? null;
 			$list[] = [
 				'time' => $workout['started_at'],
@@ -177,6 +204,13 @@ class PageController extends Controller {
 
 	/** Name of a provider, or of a kind of file the user imported. */
 	private function sourceName(string $id): string {
+		if (isset($this->linked[$id])) {
+			return implode(' + ', array_map(fn (string $one): string => $this->plainName($one), $this->linked[$id]));
+		}
+		return $this->plainName($id);
+	}
+
+	private function plainName(string $id): string {
 		$provider = $this->registry->get($id);
 		if ($provider !== null) {
 			return $provider->getName();

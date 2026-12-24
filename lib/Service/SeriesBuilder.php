@@ -80,6 +80,8 @@ class SeriesBuilder {
 		private int $to,
 		private DateTimeZone $zone,
 		private int $trend = self::TREND_NONE,
+		/** @var array<string, array{0: string, 1: int}> source => the line it is drawn on, and its rank there */
+		private array $links = [],
 	) {
 	}
 
@@ -181,30 +183,73 @@ class SeriesBuilder {
 	}
 
 	/**
+	 * The lines of a chart: a source alone, or the sources the user linked,
+	 * the main one first. A line is named after the main source of its link
+	 * even when that one measured nothing here, so that it keeps its colour.
+	 *
+	 * @param list<string> $providers
+	 * @return array<string, list<string>>
+	 */
+	private function lines(array $providers): array {
+		$lines = [];
+		foreach ($providers as $provider) {
+			[$line, $rank] = $this->links[$provider] ?? [$provider, 0];
+			$lines[$line][$rank] = $provider;
+		}
+		foreach ($lines as $line => $members) {
+			ksort($members);
+			$lines[$line] = array_values($members);
+		}
+		return $lines;
+	}
+
+	/**
 	 * @return list<array{type: string, provider: string, points: list<array{0: int, 1: float}>, latest: array{0: int, 1: float}}>
 	 */
 	private function seriesOf(string $type): array {
 		$series = [];
 		if (in_array($type, MeasureType::TOTALS, true)) {
 			$bucket = $this->totalBucket();
-			foreach ($this->days[$type] ?? [] as $provider => $days) {
+			foreach ($this->lines(array_map('strval', array_keys($this->days[$type] ?? []))) as $line => $members) {
+				// On a day that several linked sources counted, the first one is kept: adding them would count twice.
+				$days = [];
+				foreach ($members as $member) {
+					$days += $this->days[$type][$member];
+				}
 				// One value per day first: two sleeps on the same day add up.
 				$daily = [];
 				foreach ($days as $day => $total) {
 					$daily[] = [(int)$day, $total['sum']];
 				}
 				usort($daily, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
-				$series[] = $this->entry($type, (string)$provider, $this->average($this->smooth($daily, $type), $bucket));
+				$series[] = $this->entry($type, (string)$line, $members, $this->average($this->smooth($daily, $type), $bucket));
 			}
 		} else {
 			$bucket = $this->readingBucket();
-			foreach ($this->readings[$type] ?? [] as $provider => $points) {
+			foreach ($this->lines(array_map('strval', array_keys($this->readings[$type] ?? []))) as $line => $members) {
+				$points = $this->readings[$type][$members[0]];
+				if (count($members) > 1) {
+					// The same rule for readings: a day belongs to the first linked source that measured it.
+					$taken = [];
+					$points = [];
+					foreach ($members as $member) {
+						$own = [];
+						foreach ($this->readings[$type][$member] as $point) {
+							$day = $this->startOf(self::BUCKET_DAY, $point[0]);
+							if (!isset($taken[$day])) {
+								$own[$day] = true;
+								$points[] = $point;
+							}
+						}
+						$taken += $own;
+					}
+				}
 				usort($points, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
 				if ($this->trend !== self::TREND_NONE) {
 					// Several readings of one day count as one day.
 					$points = $this->smooth($this->average($points, self::BUCKET_DAY), $type);
 				}
-				$series[] = $this->entry($type, (string)$provider, $bucket === null ? $points : $this->average($points, $bucket));
+				$series[] = $this->entry($type, (string)$line, $members, $bucket === null ? $points : $this->average($points, $bucket));
 			}
 		}
 		usort($series, static fn (array $a, array $b): int => strcmp($a['provider'], $b['provider']));
@@ -212,15 +257,22 @@ class SeriesBuilder {
 	}
 
 	/**
+	 * @param list<string> $members the sources drawn on this line
 	 * @param list<array{0: int, 1: float}> $points
 	 * @return array{type: string, provider: string, points: list<array{0: int, 1: float}>, latest: array{0: int, 1: float}}
 	 */
-	private function entry(string $type, string $provider, array $points): array {
+	private function entry(string $type, string $line, array $members, array $points): array {
+		$latest = $this->latest[$type][$members[0]];
+		foreach ($members as $member) {
+			if ($this->latest[$type][$member][0] > $latest[0]) {
+				$latest = $this->latest[$type][$member];
+			}
+		}
 		return [
 			'type' => $type,
-			'provider' => $provider,
+			'provider' => $line,
 			'points' => $points,
-			'latest' => $this->latest[$type][$provider],
+			'latest' => $latest,
 		];
 	}
 

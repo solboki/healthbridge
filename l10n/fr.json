@@ -318,6 +318,16 @@
     "The file will be read within a few minutes. Reload this page to see the result." : "Le fichier sera lu d'ici quelques minutes. Rechargez cette page pour voir le résultat.",
     "Last reading: %1$s. Measures added or corrected: %2$s. Workouts: %3$s." : "Dernière lecture : %1$s. Mesures ajoutées ou corrigées : %2$s. Séances de sport : %3$s.",
     "Gadgetbridge file, or its folder" : "Fichier Gadgetbridge, ou son dossier",
-    "Choose in my files" : "Choisir dans mes fichiers"
+    "Choose in my files" : "Choisir dans mes fichiers",
+    "Show two sources as one" : "Afficher deux sources comme une seule",
+    "When one source takes over from another, for example a new app for the same watch, both can be drawn as one line on the charts." : "Quand une source prend le relais d'une autre, par exemple une nouvelle application pour la même montre, les deux peuvent être tracées sur une seule ligne dans les graphiques.",
+    "On a day that both measured, the first source is kept. Nothing changes in what is stored, nor in the exports." : "Un jour où les deux ont mesuré, la première source est gardée. Rien ne change dans ce qui est enregistré, ni dans les exports.",
+    "Shown as one line." : "Affichées sur une seule ligne.",
+    "Separate" : "Séparer",
+    "First source" : "Première source",
+    "Source that takes over" : "Source qui prend le relais",
+    "Show as one" : "Afficher comme une seule",
+    "Choose two different sources." : "Choisissez deux sources différentes.",
+    "Asked at %s." : "Demandée à %s."
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }
