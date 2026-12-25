@@ -8,6 +8,9 @@
     },
     "description": "Health Bridge for Nextcloud",
     "license": "AGPL-3.0-or-later",
+    "authors": [
+        {"name": "Boris Solodki"}
+    ],
     "type": "project",
     "require": {
         "php": ">=8.2"

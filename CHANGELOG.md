@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.1
+
+- New technical guide for third-party applications (`docs/guide-applications-tierces.md`, in French): authentication, data model, every type with its unit, the REST API with its date rules, the MCP server, the exports, what is stable.
+- README: the author is named, and the LLM tool used for development is stated with its model and version.
+- MCP: the description of `health_measures` names Gadgetbridge among the sources.
+
 ## 0.14.0
 
 - Two sources can be shown as one on the charts page, for when one takes over from another (for example Gadgetbridge after Garmin for the same watch). In the personal settings, "Show two sources as one": choose the first source and the one that takes over. They share one line, one name and one button. On a day that both measured, the first source is kept, so that nothing is counted twice; a workout seen by both is listed once. Only the page changes: what is stored, the exports, the API and the door for assistants still tell the sources apart.

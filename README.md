@@ -137,6 +137,8 @@ curl -u "utilisateur:mot-de-passe-d-application" \
 
 L'export complet en CSV ou en JSON se fait depuis la page des paramètres personnels.
 
+Le détail (authentification, liste des types et des unités, format des réponses, pièges des dates, exemple en Python, serveur MCP) est dans le [guide technique pour les applications tierces](docs/guide-applications-tierces.md).
+
 ## Faire lire ses données par un assistant (MCP)
 
 MCP (Model Context Protocol) est le langage que parlent les assistants comme Claude pour utiliser un outil extérieur. Health Bridge contient un serveur MCP : rien à installer à côté.
@@ -234,6 +236,20 @@ node tests/js/personal.import.js  # envoi d'un fichier dans un faux navigateur
 Le code et ses commentaires sont en anglais, comme le veut l'usage des applications Nextcloud. L'interface existe en anglais, français, allemand (familier `de` et formel `de_DE`), espagnol, italien, néerlandais et portugais (`pt_PT` et `pt_BR`). Les fichiers sont dans `l10n/`.
 
 Seul le français a été relu par une personne dont c'est la langue. Les autres traductions ont été écrites avec l'aide d'une machine : les corrections sont les bienvenues. Pour ajouter ou corriger une langue, écrivez un fichier JSON simple `{"texte anglais": "traduction"}` puis lancez `python3 tests/tools/l10n.py <langue> <fichier>` ; il fabrique les deux fichiers attendus par Nextcloud, et un test vérifie qu'aucun texte ne manque.
+
+## Auteur
+
+Boris Solodki est l'auteur de Health Bridge : il en décide les objectifs, les choix et les versions publiées, et il en répond.
+
+## Outils d'intelligence artificielle utilisés
+
+Le code, les tests, les traductions et la documentation ont été écrits avec l'aide d'un outil LLM (grand modèle de langage), sous la direction de l'auteur :
+
+| Outil | Modèle | Version du modèle | Utilisé pour |
+| --- | --- | --- | --- |
+| Claude Code (Anthropic) | Claude Fable 5.2 | `claude-fable-5-2` | Toutes les versions publiées jusqu'ici (jusqu'à la 0.14.1) |
+
+Chaque commit écrit avec cet outil le dit dans son message, par une ligne `Co-Authored-By`. Ce tableau est tenu à jour quand un autre modèle ou une autre version est utilisé.
 
 ## Licence
 

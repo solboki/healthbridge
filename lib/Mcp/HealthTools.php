@@ -79,7 +79,7 @@ class HealthTools {
 						'type' => ['type' => 'string', 'description' => 'Type name, as health_overview gives it.'],
 						'from' => ['type' => 'string', 'description' => $date . ' Inclusive.'],
 						'to' => ['type' => 'string', 'description' => $date . ' Inclusive.'],
-						'source' => ['type' => 'string', 'description' => 'Keep one source only (withings, garmin, apple_health, renpho).'],
+						'source' => ['type' => 'string', 'description' => 'Keep one source only (withings, garmin, renpho, apple_health, gadgetbridge).'],
 						'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => self::MEASURES_MAX, 'description' => 'Default ' . self::MEASURES_DEFAULT . '.'],
 						'offset' => ['type' => 'integer', 'minimum' => 0],
 					],
